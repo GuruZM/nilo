@@ -130,8 +130,21 @@
                 'qty' => $qty,
                 'price' => $price,
                 'total' => $total,
+                'fields' => \App\Support\ItemColumns::cleanValues($isArr ? ($r['custom_fields'] ?? null) : ($r->custom_fields ?? null)) ?? [],
             ];
         })->values();
+
+        /**
+         * The template decides which columns the items table prints and what
+         * each is headed; see App\Support\ItemColumns. Each column's share of
+         * the row width follows its type, with the description taking the rest.
+         */
+        $itemColumns = \App\Support\ItemColumns::printable(
+            \App\Support\ItemColumns::normalize($s['columns'] ?? null, $s['preset'] ?? null),
+            $showPrices,
+        );
+        $columnWidths = ['description' => '5fr', 'text' => '2fr', 'quantity' => '1.3fr', 'unit_price' => '2fr', 'amount' => '2fr'];
+        $itemGrid = 'grid-template-columns: '.collect($itemColumns)->map(fn ($c) => $columnWidths[$c['type']])->implode(' ').';';
 
         $subtotal = $itemsComputed->sum('total');
 
@@ -490,9 +503,6 @@
             font-size: 13px;
             align-items: start;
         }
-        /* A delivery note carries no money, so its table drops to description + qty. */
-        .table.no-prices .thead,
-        .table.no-prices .trow{ grid-template-columns: 1fr 120px; }
         .trow + .trow{
             border-top: 1px solid rgba(0,0,0,.06);
         }
@@ -707,29 +717,34 @@
 
             {{-- Items table --}}
             <div class="table {{ $showPrices ? '' : 'no-prices' }} {{ $tableStyle === 'striped' ? 'striped' : ($tableStyle === 'lined' ? 'lined' : 'clean') }}">
-                <div class="thead">
-                    <div>Item Description</div>
-                    @if($showPrices)
-                        <div class="num">Price</div>
-                    @endif
-                    <div class="num">Qty</div>
-                    @if($showPrices)
-                        <div class="num">Total</div>
-                    @endif
+                <div class="thead" style="{{ $itemGrid }}">
+                    @foreach($itemColumns as $column)
+                        <div class="{{ in_array($column['type'], ['quantity', 'unit_price', 'amount'], true) ? 'num' : '' }}">{{ $column['label'] }}</div>
+                    @endforeach
                 </div>
 
                 @foreach($itemsComputed as $it)
-                    <div class="trow">
-                        <div>
-                            <div class="desc">{{ $it['desc'] ?: '—' }}</div>
-                        </div>
-                        @if($showPrices)
-                            <div class="num">{{ number_format((float)$it['price'], $precision, '.', ',') }}</div>
-                        @endif
-                        <div class="num">{{ number_format((float)$it['qty'], 2, '.', ',') }}</div>
-                        @if($showPrices)
-                            <div class="num" style="font-weight:800;">{{ number_format((float)$it['total'], $precision, '.', ',') }}</div>
-                        @endif
+                    <div class="trow" style="{{ $itemGrid }}">
+                        @foreach($itemColumns as $column)
+                            @switch($column['type'])
+                                @case('description')
+                                    <div>
+                                        <div class="desc">{{ $it['desc'] ?: '—' }}</div>
+                                    </div>
+                                    @break
+                                @case('quantity')
+                                    <div class="num">{{ number_format((float)$it['qty'], 2, '.', ',') }}</div>
+                                    @break
+                                @case('unit_price')
+                                    <div class="num">{{ number_format((float)$it['price'], $precision, '.', ',') }}</div>
+                                    @break
+                                @case('amount')
+                                    <div class="num" style="font-weight:800;">{{ number_format((float)$it['total'], $precision, '.', ',') }}</div>
+                                    @break
+                                @default
+                                    <div>{{ $it['fields'][$column['key']] ?? '' }}</div>
+                            @endswitch
+                        @endforeach
                     </div>
                 @endforeach
             </div>

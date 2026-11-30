@@ -478,3 +478,33 @@ it('sends a subscriber back to the transaction DPO already holds', function () {
 
     Http::assertNothingSent();
 });
+
+it('will not resume a transaction once the gateway is switched off', function () {
+    config(['services.dpo.enabled' => false]);
+    $user = dpoBuyer();
+    $payment = pendingDpoPayment($user, dpoPlan());
+
+    $this->actingAs($user)
+        ->post("/subscription/payment/dpo/{$payment->id}/resume")
+        ->assertNotFound();
+
+    Http::assertNothingSent();
+});
+
+/**
+ * With resume gone, the status page sends the customer to pay for the same plan
+ * by mobile money, so it needs to know which plan that is.
+ */
+it('tells a subscriber with an unfinished DPO checkout which plan to pay for by mobile money', function () {
+    $user = dpoBuyer();
+    $plan = dpoPlan();
+    pendingDpoPayment($user, $plan);
+
+    $this->actingAs($user)
+        ->get('/subscription/payment-status')
+        ->assertInertia(fn ($page) => $page
+            ->component('subscription/payment-status')
+            ->where('payment.payment_method', 'dpo')
+            ->where('payment.gateway_status', 'pending')
+            ->where('payment.plan_id', $plan->id));
+});

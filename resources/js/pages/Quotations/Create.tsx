@@ -1,3 +1,16 @@
+import {
+    blankLineItem,
+    carryLineItems,
+    defaultColumns,
+    isShown,
+    lineGross,
+    linePayload,
+    sameColumns,
+    visibleColumns,
+    type ItemColumn,
+    type LineItemDraft,
+} from '@/lib/item-columns';
+import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -15,7 +28,6 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import ContactDialog, {
     NEW_CONTACT_VALUE,
@@ -23,6 +35,7 @@ import ContactDialog, {
     NewContactOption,
     useNewContactDialog,
 } from '@/components/contact-dialog';
+import { LineItemFields } from '@/components/documents/line-item-fields';
 import LimitNoticeDialog, {
     type LimitNotice,
 } from '@/components/limit-notice-dialog';
@@ -71,7 +84,13 @@ type Client = {
     contact_person?: string | null;
 };
 
-type Template = { id: number; name: string; is_default: boolean };
+type Template = {
+    id: number;
+    name: string;
+    is_default: boolean;
+    /** The items-table columns this template prints. */
+    columns: ItemColumn[];
+};
 
 type Currency = {
     code: string;
@@ -269,15 +288,7 @@ export default function QuotationsCreate({
         /** Email the finished quotation to the client. */
         send_to_client: false,
 
-        items: [
-            {
-                description: '',
-                unit: '',
-                quantity: 1,
-                unit_price: 0,
-                discount: 0,
-            },
-        ],
+        items: [blankLineItem()] as LineItemDraft[],
     });
 
     const selectedClient = React.useMemo(
@@ -297,6 +308,34 @@ export default function QuotationsCreate({
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [clientEmail, form.data.send_to_client]);
+
+    /** The columns the chosen template prints, which decide what each line asks for. */
+    const itemColumns = React.useMemo(
+        () =>
+            templates.find(
+                (t) => String(t.id) === String(form.data.quotation_template_id),
+            )?.columns ?? defaultColumns(),
+        [templates, form.data.quotation_template_id],
+    );
+
+    const reviewColumns = React.useMemo(
+        () => visibleColumns(itemColumns),
+        [itemColumns],
+    );
+
+    /** Switching to a template that prices lines differently keeps what each line comes to. */
+    const previousColumns = React.useRef(itemColumns);
+    React.useEffect(() => {
+        const previous = previousColumns.current;
+        previousColumns.current = itemColumns;
+        if (sameColumns(previous, itemColumns)) return;
+
+        form.setData(
+            'items',
+            carryLineItems(form.data.items, previous, itemColumns),
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [itemColumns]);
 
     const precision = React.useMemo(() => {
         const selected = currencyList.find(
@@ -319,7 +358,7 @@ export default function QuotationsCreate({
         let lineDiscount = 0;
 
         for (const it of form.data.items) {
-            itemsGross += Number(it.quantity || 0) * Number(it.unit_price || 0);
+            itemsGross += lineGross(it, itemColumns);
             lineDiscount += Number(it.discount || 0);
         }
 
@@ -340,47 +379,29 @@ export default function QuotationsCreate({
             tax: round2(total - subtotal),
             total,
         };
-    }, [form.data.items, form.data.quotation_discount, form.data.tax_percent]);
+    }, [
+        form.data.items,
+        form.data.quotation_discount,
+        form.data.tax_percent,
+        itemColumns,
+    ]);
 
     const addItem = () => {
-        form.setData('items', [
-            ...form.data.items,
-            {
-                description: '',
-                unit: '',
-                quantity: 1,
-                unit_price: 0,
-                discount: 0,
-            },
-        ]);
+        form.setData('items', [...form.data.items, blankLineItem()]);
     };
 
     const removeItem = (idx: number) => {
         const next = form.data.items.filter((_, i) => i !== idx);
-        form.setData(
-            'items',
-            next.length
-                ? next
-                : [
-                      {
-                          description: '',
-                          unit: '',
-                          quantity: 1,
-                          unit_price: 0,
-                          discount: 0,
-                      },
-                  ],
-        );
+        form.setData('items', next.length ? next : [blankLineItem()]);
     };
 
-    const updateItem = <K extends keyof (typeof form.data.items)[number]>(
-        idx: number,
-        key: K,
-        value: (typeof form.data.items)[number][K],
-    ) => {
-        const next = [...form.data.items];
-        next[idx][key] = value;
-        form.setData('items', next);
+    const updateItem = (idx: number, patch: Partial<LineItemDraft>) => {
+        form.setData(
+            'items',
+            form.data.items.map((item, i) =>
+                i === idx ? { ...item, ...patch } : item,
+            ),
+        );
     };
 
     /**
@@ -455,8 +476,9 @@ export default function QuotationsCreate({
             const hasValidItem = form.data.items.some(
                 (it) =>
                     (it.description || '').trim().length > 0 &&
-                    Number(it.quantity) > 0 &&
-                    Number(it.unit_price) >= 0,
+                    (!isShown(itemColumns, 'quantity') ||
+                        Number(it.quantity) > 0) &&
+                    lineGross(it, itemColumns) >= 0,
             );
 
             if (!hasValidItem) {
@@ -560,7 +582,13 @@ export default function QuotationsCreate({
                             ) as HTMLMetaElement
                         )?.content ?? '',
                 },
-                body: JSON.stringify({ ...form.data, embed: true }),
+                body: JSON.stringify({
+                    ...form.data,
+                    items: form.data.items.map((it) =>
+                        linePayload(it, itemColumns),
+                    ),
+                    embed: true,
+                }),
             });
 
             if (!res.ok) {
@@ -583,6 +611,12 @@ export default function QuotationsCreate({
     const submit = () => {
         if (step !== 'review') return toast.error('Finish review first.');
         if (!validateStep('review')) return;
+
+        form.transform((data) => ({
+            ...data,
+
+            items: data.items.map((it) => linePayload(it, itemColumns)),
+        }));
 
         form.post('/quotations', {
             preserveScroll: true,
@@ -1184,132 +1218,33 @@ export default function QuotationsCreate({
                                                                         ) =>
                                                                             updateItem(
                                                                                 idx,
-                                                                                'description',
-                                                                                e
-                                                                                    .target
-                                                                                    .value,
+                                                                                {
+                                                                                    description:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
                                                                             )
                                                                         }
                                                                         required
                                                                     />
                                                                 </FormField>
 
-                                                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                                                    <FormField label="Unit">
-                                                                        <Input
-                                                                            className={
-                                                                                fieldInputClass
-                                                                            }
-                                                                            value={
-                                                                                it.unit
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                updateItem(
-                                                                                    idx,
-                                                                                    'unit',
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                    </FormField>
-
-                                                                    <FormField label="Qty *">
-                                                                        <Input
-                                                                            className={
-                                                                                fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0.01
-                                                                            }
-                                                                            step={
-                                                                                0.01
-                                                                            }
-                                                                            value={
-                                                                                it.quantity
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                updateItem(
-                                                                                    idx,
-                                                                                    'quantity',
-                                                                                    Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                    </FormField>
-
-                                                                    <FormField label="Unit price *">
-                                                                        <Input
-                                                                            className={
-                                                                                fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
-                                                                            }
-                                                                            value={
-                                                                                it.unit_price
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                updateItem(
-                                                                                    idx,
-                                                                                    'unit_price',
-                                                                                    Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                    </FormField>
-
-                                                                    <FormField label="Discount">
-                                                                        <Input
-                                                                            className={
-                                                                                fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
-                                                                            }
-                                                                            value={
-                                                                                it.discount
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                updateItem(
-                                                                                    idx,
-                                                                                    'discount',
-                                                                                    Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                    </FormField>
-                                                                </div>
+                                                                <LineItemFields
+                                                                    item={it}
+                                                                    columns={
+                                                                        itemColumns
+                                                                    }
+                                                                    showUnit
+                                                                    onChange={(
+                                                                        patch,
+                                                                    ) =>
+                                                                        updateItem(
+                                                                            idx,
+                                                                            patch,
+                                                                        )
+                                                                    }
+                                                                />
                                                             </div>
                                                         </motion.div>
                                                     ),
@@ -1594,46 +1529,52 @@ export default function QuotationsCreate({
                                                 <table className="w-full min-w-[30rem] border-separate border-spacing-y-1.5 text-sm">
                                                     <thead>
                                                         <tr className="text-left text-xs text-muted-foreground">
-                                                            <th className="px-3 pb-1 font-medium">
-                                                                Description
-                                                            </th>
-                                                            <th className="px-3 pb-1 text-right font-medium">
-                                                                Qty
-                                                            </th>
-                                                            <th className="px-3 pb-1 text-right font-medium">
-                                                                Price
-                                                            </th>
-                                                            <th className="px-3 pb-1 text-right font-medium">
-                                                                Line
-                                                            </th>
+                                                            {reviewColumns.map(
+                                                                (c) => (
+                                                                    <th
+                                                                        key={
+                                                                            c.key
+                                                                        }
+                                                                        className={cn(
+                                                                            'px-3 pb-1 font-medium',
+                                                                            isNumericColumn(
+                                                                                c,
+                                                                            ) &&
+                                                                                'text-right',
+                                                                        )}
+                                                                    >
+                                                                        {
+                                                                            c.label
+                                                                        }
+                                                                    </th>
+                                                                ),
+                                                            )}
                                                         </tr>
                                                     </thead>
 
                                                     <tbody>
                                                         {form.data.items.map(
                                                             (it, idx) => {
-                                                                const qty =
-                                                                    Number(
-                                                                        it.quantity ||
-                                                                            0,
-                                                                    );
-                                                                const price =
-                                                                    Number(
-                                                                        it.unit_price ||
-                                                                            0,
-                                                                    );
-                                                                const disc =
-                                                                    Number(
-                                                                        it.discount ||
-                                                                            0,
+                                                                const sent =
+                                                                    linePayload(
+                                                                        it,
+                                                                        itemColumns,
                                                                     );
                                                                 const line =
                                                                     Math.max(
                                                                         0,
-                                                                        qty *
-                                                                            price -
-                                                                            disc,
+                                                                        lineGross(
+                                                                            it,
+                                                                            itemColumns,
+                                                                        ) -
+                                                                            Number(
+                                                                                it.discount ||
+                                                                                    0,
+                                                                            ),
                                                                     );
+                                                                const last =
+                                                                    reviewColumns.length -
+                                                                    1;
 
                                                                 return (
                                                                     <tr
@@ -1642,47 +1583,64 @@ export default function QuotationsCreate({
                                                                         }
                                                                         className="group"
                                                                     >
-                                                                        <td
-                                                                            className={cn(
-                                                                                reviewCellClass,
-                                                                                'rounded-l-2xl',
-                                                                            )}
-                                                                        >
-                                                                            <div className="truncate font-medium">
-                                                                                {it.description ||
-                                                                                    '—'}
-                                                                            </div>
-                                                                        </td>
-                                                                        <td
-                                                                            className={cn(
-                                                                                reviewCellClass,
-                                                                                'text-right tabular-nums',
-                                                                            )}
-                                                                        >
-                                                                            {fmt(
-                                                                                qty,
-                                                                            )}
-                                                                        </td>
-                                                                        <td
-                                                                            className={cn(
-                                                                                reviewCellClass,
-                                                                                'text-right tabular-nums',
-                                                                            )}
-                                                                        >
-                                                                            {fmt(
-                                                                                price,
-                                                                            )}
-                                                                        </td>
-                                                                        <td
-                                                                            className={cn(
-                                                                                reviewCellClass,
-                                                                                'rounded-r-2xl text-right font-semibold tabular-nums',
-                                                                            )}
-                                                                        >
-                                                                            {fmt(
-                                                                                line,
-                                                                            )}
-                                                                        </td>
+                                                                        {reviewColumns.map(
+                                                                            (
+                                                                                c,
+                                                                                ci,
+                                                                            ) => (
+                                                                                <td
+                                                                                    key={
+                                                                                        c.key
+                                                                                    }
+                                                                                    className={cn(
+                                                                                        reviewCellClass,
+                                                                                        ci ===
+                                                                                            0 &&
+                                                                                            'rounded-l-2xl',
+                                                                                        ci ===
+                                                                                            last &&
+                                                                                            'rounded-r-2xl',
+                                                                                        isNumericColumn(
+                                                                                            c,
+                                                                                        ) &&
+                                                                                            'text-right tabular-nums',
+                                                                                        c.type ===
+                                                                                            'amount' &&
+                                                                                            'font-semibold',
+                                                                                    )}
+                                                                                >
+                                                                                    {c.type ===
+                                                                                    'description' ? (
+                                                                                        <div className="truncate font-medium">
+                                                                                            {it.description ||
+                                                                                                '—'}
+                                                                                        </div>
+                                                                                    ) : c.type ===
+                                                                                      'quantity' ? (
+                                                                                        fmt(
+                                                                                            sent.quantity,
+                                                                                        )
+                                                                                    ) : c.type ===
+                                                                                      'unit_price' ? (
+                                                                                        fmt(
+                                                                                            sent.unit_price,
+                                                                                        )
+                                                                                    ) : c.type ===
+                                                                                      'amount' ? (
+                                                                                        fmt(
+                                                                                            line,
+                                                                                        )
+                                                                                    ) : (
+                                                                                        it
+                                                                                            .custom_fields[
+                                                                                            c
+                                                                                                .key
+                                                                                        ] ||
+                                                                                        '—'
+                                                                                    )}
+                                                                                </td>
+                                                                            ),
+                                                                        )}
                                                                     </tr>
                                                                 );
                                                             },
@@ -1914,7 +1872,7 @@ export default function QuotationsCreate({
 
             {/* Preview modal */}
             <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-                <DialogContent className="rounded-2xl p-0 sm:max-w-[min(880px,calc(100vw-2rem))]">
+                <DialogContent className="rounded-2xl p-0 sm:max-w-[min(836px,calc(100vw-2rem))]">
                     <DialogHeader className="px-5 pt-5">
                         <DialogTitle className="flex items-center gap-2">
                             <FileSignature className="h-5 w-5 opacity-80" />
@@ -1925,10 +1883,10 @@ export default function QuotationsCreate({
                             print size) — exactly what the PDF will contain.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="max-h-[74vh] overflow-auto px-5 pb-5">
+                    <div className="max-h-[74vh] overflow-auto px-5 pb-8">
                         <div ref={previewStageRef} className="w-full">
                             <div
-                                className="mx-auto overflow-hidden rounded-lg border bg-white shadow-sm"
+                                className="mx-auto overflow-hidden rounded-lg bg-white shadow-xl"
                                 style={{
                                     width: A4_WIDTH_PX * previewScale,
                                     height: previewPageHeight * previewScale,
@@ -2033,4 +1991,13 @@ function clientLabel(clients: Client[], id: string) {
 function templateLabel(templates: Template[], id: string) {
     const t = templates.find((x) => String(x.id) === String(id));
     return t ? t.name : '—';
+}
+
+/** Quantity and money line up on the right; words read from the left. */
+function isNumericColumn(column: ItemColumn): boolean {
+    return (
+        column.type === 'quantity' ||
+        column.type === 'unit_price' ||
+        column.type === 'amount'
+    );
 }

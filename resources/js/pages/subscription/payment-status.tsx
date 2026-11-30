@@ -5,15 +5,20 @@ import {
     TotalRow,
     pillButtonClass,
 } from '@/components/dashboard/primitives';
+import NiloSpinner from '@/components/nilo-spinner';
 import { GateShell } from '@/components/subscription/gate-shell';
 import { formatMoney } from '@/lib/money';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { Head, Link, router } from '@inertiajs/react';
-import { CheckCircle2, Clock3, XCircle } from 'lucide-react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { CheckCircle2, Clock3, Smartphone, XCircle } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 interface PaymentStatusProps {
     payment: {
         id: number;
+        /** The plan this payment is for, so an abandoned checkout can be paid again. */
+        plan_id: number | null;
         amount: string;
         currency_code: string;
         charged_amount: string | null;
@@ -21,6 +26,8 @@ interface PaymentStatusProps {
         payment_method: string;
         status: string;
         gateway_status: string | null;
+        /** The mobile money number a Redstone prompt went to. */
+        phone_number: string | null;
         created_at: string;
         plan: { name: string } | null;
     } | null;
@@ -28,8 +35,16 @@ interface PaymentStatusProps {
         status: string;
         plan: { name: string } | null;
     } | null;
-    /** DPO's own explanation of a failure, safe to show the customer. */
+    /**
+     * The gateway's explanation of a failure, safe to show the customer. For
+     * Redstone it is already written for them and replaces the stock copy.
+     */
     gatewayMessage?: string | null;
+    /**
+     * For a mobile money payment that failed or timed out: a short headline
+     * and what to do next, written from Redstone's own answer.
+     */
+    guidance?: { title: string; message: string } | null;
 }
 
 const AMBER =
@@ -64,17 +79,18 @@ const STATUS_CONFIG = {
 } as const;
 
 /**
- * A gateway payment is never waiting on a person, so the manual copy above —
- * "awaiting confirmation, usually a few hours" — would be a lie for it. These
- * key off what DPO says rather than off the admin queue.
+ * DPO was the card gateway before Redstone. Nothing new is opened there, but
+ * the payments it settled still have to read, and a checkout abandoned on its
+ * hosted page can no longer be resumed — the customer pays by mobile money
+ * instead. These key off what DPO said rather than off the admin queue.
  */
-const GATEWAY_CONFIG = {
+const DPO_CONFIG = {
     pending: {
-        icon: Clock3,
+        icon: XCircle,
         wellClass: AMBER,
-        title: 'Waiting for your payment',
+        title: 'Payment not completed',
         description:
-            'We have not heard back from the payment provider yet. If you did not finish paying, you can pick up where you left off.',
+            'This checkout was started with our previous card provider and cannot be resumed. Pay with mobile money instead.',
     },
     paid: STATUS_CONFIG.confirmed,
     cancelled: {
@@ -99,6 +115,42 @@ const GATEWAY_CONFIG = {
     },
 } as const;
 
+/**
+ * A Redstone payment is answered on the phone, not on a hosted page, so the
+ * waiting copy points at the handset and the failures are closed with the
+ * plain-language reason the server already wrote.
+ */
+const REDSTONE_CONFIG = {
+    pending: {
+        icon: Smartphone,
+        wellClass: AMBER,
+        title: 'Approve the payment on your phone',
+        description:
+            'Enter your mobile money PIN on your phone to approve the request. This page updates on its own.',
+    },
+    paid: STATUS_CONFIG.confirmed,
+    cancelled: {
+        icon: XCircle,
+        wellClass: AMBER,
+        title: 'Payment request replaced',
+        description: 'This request was replaced by a newer one.',
+    },
+    expired: {
+        icon: XCircle,
+        wellClass: ROSE,
+        title: 'Payment request timed out',
+        description:
+            'The request was not approved in time. Nothing was charged.',
+    },
+    failed: {
+        icon: XCircle,
+        wellClass: ROSE,
+        title: 'Payment was not completed',
+        description:
+            'Your mobile money provider did not approve the payment. Nothing was charged.',
+    },
+} as const;
+
 const METHOD_LABELS: Record<string, string> = {
     mobile_money: 'Mobile money',
     /** Retired in favour of mobile_money; kept so old payments still read. */
@@ -106,27 +158,103 @@ const METHOD_LABELS: Record<string, string> = {
     bank_transfer: 'Bank transfer',
     coupon: 'Coupon',
     dpo: 'Card / mobile money',
+    redstone: 'Mobile money',
 };
+
+/** 260971234567 as the customer typed it: 0971234567. */
+function localMobileNumber(msisdn: string): string {
+    for (const code of ['260', '233']) {
+        if (msisdn.startsWith(code)) {
+            return `0${msisdn.slice(code.length)}`;
+        }
+    }
+
+    return msisdn;
+}
 
 export default function PaymentStatus({
     payment,
     gatewayMessage,
+    guidance,
 }: PaymentStatusProps) {
     const status = payment?.status ?? 'pending';
-    const isGateway = payment?.payment_method === 'dpo';
+    const isDpo = payment?.payment_method === 'dpo';
+    const isRedstone = payment?.payment_method === 'redstone';
+    const isGateway = isDpo || isRedstone;
     const gatewayStatus = payment?.gateway_status ?? 'pending';
 
-    const config = isGateway
-        ? (GATEWAY_CONFIG[gatewayStatus as keyof typeof GATEWAY_CONFIG] ??
-          GATEWAY_CONFIG.pending)
-        : (STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ??
-          STATUS_CONFIG.pending);
+    const config = isRedstone
+        ? (REDSTONE_CONFIG[gatewayStatus as keyof typeof REDSTONE_CONFIG] ??
+          REDSTONE_CONFIG.pending)
+        : isDpo
+          ? (DPO_CONFIG[gatewayStatus as keyof typeof DPO_CONFIG] ??
+            DPO_CONFIG.pending)
+          : (STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ??
+            STATUS_CONFIG.pending);
+
+    /**
+     * A Redstone prompt is answered on the phone within a minute or two, so
+     * the page keeps asking while it is out. Each reload asks Redstone on the
+     * server, so the plan activates here even when the webhook cannot reach
+     * this host. Stopped the moment there is an answer.
+     */
+    const waitingOnPhone =
+        isRedstone && status === 'pending' && gatewayStatus === 'pending';
+
+    const { stop } = usePoll(
+        3000,
+        { only: ['payment', 'subscription', 'gatewayMessage', 'guidance'] },
+        { autoStart: waitingOnPhone },
+    );
+
+    useEffect(() => {
+        if (!waitingOnPhone) {
+            stop();
+        }
+    }, [waitingOnPhone, stop]);
+
+    /**
+     * When the request fails while the customer is watching, the reason and
+     * the next step also pop up as a toast. Only on that change, so reopening
+     * an old failed payment later does not raise it again.
+     */
+    const wasWaiting = useRef(waitingOnPhone);
+
+    useEffect(() => {
+        if (wasWaiting.current && !waitingOnPhone && guidance) {
+            toast.error(guidance.title, {
+                description: guidance.message,
+                duration: 10000,
+            });
+        }
+
+        wasWaiting.current = waitingOnPhone;
+    }, [waitingOnPhone, guidance]);
 
     const Icon = config.icon;
-    const canResume = isGateway && gatewayStatus === 'pending';
+    /**
+     * A DPO checkout the customer walked away from cannot be picked up again
+     * now that gateway is retired, so they are sent to pay for the same plan
+     * by mobile money instead.
+     */
+    const abandonedAtDpo = isDpo && gatewayStatus === 'pending';
+    const payAgainHref = payment?.plan_id
+        ? `/subscription/payment/${payment.plan_id}`
+        : '/subscription/select';
     const canRetry = isGateway
         ? ['failed', 'cancelled', 'expired'].includes(gatewayStatus)
         : status === 'rejected';
+
+    const sentTo = payment?.phone_number
+        ? localMobileNumber(payment.phone_number)
+        : null;
+
+    const title = guidance?.title ?? config.title;
+    const description = isRedstone
+        ? waitingOnPhone
+            ? `We sent a payment request to ${sentTo ?? 'your mobile money number'}. ${config.description}`
+            : (guidance?.message ?? gatewayMessage ?? config.description)
+        : config.description;
 
     return (
         <GateShell title="Payment status">
@@ -142,12 +270,19 @@ export default function PaymentStatus({
                     <Icon className="h-8 w-8" />
                 </span>
 
-                <div className="mt-4 text-lg font-semibold">{config.title}</div>
+                <div className="mt-4 text-lg font-semibold">{title}</div>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                    {config.description}
+                    {description}
                 </p>
 
-                {gatewayMessage ? (
+                {waitingOnPhone ? (
+                    <p className="mx-auto mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                        <NiloSpinner size={14} />
+                        Waiting for your approval…
+                    </p>
+                ) : null}
+
+                {gatewayMessage && !isRedstone ? (
                     <p className="mx-auto mt-2 max-w-sm text-xs text-muted-foreground">
                         Provider said: {gatewayMessage}
                     </p>
@@ -196,27 +331,28 @@ export default function PaymentStatus({
 
                     {canRetry ? (
                         <Link
-                            href="/subscription/select"
+                            href={
+                                isRedstone
+                                    ? payAgainHref
+                                    : '/subscription/select'
+                            }
                             className={pillButtonClass('solid', 'md', 'w-full')}
                         >
                             Try again
                         </Link>
                     ) : null}
 
-                    {canResume ? (
-                        <PillButton
-                            className="w-full"
-                            onClick={() =>
-                                router.post(
-                                    `/subscription/payment/dpo/${payment!.id}/resume`,
-                                )
-                            }
+                    {abandonedAtDpo ? (
+                        <Link
+                            href={payAgainHref}
+                            className={pillButtonClass('solid', 'md', 'w-full')}
                         >
-                            Resume payment
-                        </PillButton>
+                            <Smartphone className="h-4 w-4" />
+                            Pay with mobile money
+                        </Link>
                     ) : null}
 
-                    {status === 'pending' ? (
+                    {status === 'pending' && !abandonedAtDpo ? (
                         <>
                             <PillButton
                                 variant="soft"

@@ -1,7 +1,7 @@
+import { toast } from '@/lib/toast';
 import { useForm } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import {
     FormField,

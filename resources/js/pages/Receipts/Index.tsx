@@ -315,10 +315,10 @@ export default function ReceiptsIndex({
                             <Receipt className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your receipts
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasReceipts && isFiltered
                                     ? `${rangeLabel} of ${visibleReceipts.length} matching • ${receipts.length} total`
                                     : `${rangeLabel} of ${receipts.length} total`}

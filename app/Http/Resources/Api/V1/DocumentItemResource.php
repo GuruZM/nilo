@@ -25,6 +25,9 @@ class DocumentItemResource extends JsonResource
             'discount' => (float) $this->discount,
             'tax' => (float) $this->tax,
             'line_total' => (float) $this->line_total,
+
+            /** Values for the template's custom columns; only invoice and quotation lines carry any. */
+            'custom_fields' => $this->custom_fields ?? null,
             'sort_order' => (int) $this->sort_order,
         ];
     }

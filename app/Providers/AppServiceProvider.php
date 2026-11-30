@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\Dpo\DpoClient;
+use App\Services\Redstone\RedstoneClient;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,6 +26,19 @@ class AppServiceProvider extends ServiceProvider
                 paymentUrl: (string) $config['payment_url'],
                 timeout: (int) $config['timeout'],
                 connectTimeout: (int) $config['connect_timeout'],
+            );
+        });
+
+        $this->app->singleton(RedstoneClient::class, function () {
+            $config = config('services.redstone');
+
+            return new RedstoneClient(
+                secretKey: (string) $config['secret_key'],
+                publicKey: (string) $config['public_key'],
+                baseUrl: (string) $config['base_url'],
+                country: (string) $config['country'],
+                currency: (string) $config['currency'],
+                timeout: (int) $config['timeout'],
             );
         });
     }

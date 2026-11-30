@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Services\Dpo\DpoReconciler;
+use App\Services\Redstone\RedstoneReconciler;
 use App\Services\SubscriptionActivator;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,10 +26,11 @@ class PaymentController extends Controller
 
         $method = $request->input('method', 'all');
 
-        if ($method === 'dpo') {
-            $query->where('payment_method', Payment::METHOD_DPO);
+        // `dpo` is the filter's old name, kept so saved links still work.
+        if (in_array($method, ['gateway', 'dpo'], true)) {
+            $query->whereIn('payment_method', Payment::GATEWAY_METHODS);
         } elseif ($method === 'manual') {
-            $query->where('payment_method', '!=', Payment::METHOD_DPO);
+            $query->whereNotIn('payment_method', Payment::GATEWAY_METHODS);
         }
 
         $payments = $query->latest()->paginate(20)->withQueryString();
@@ -48,7 +50,7 @@ class PaymentController extends Controller
 
         return Inertia::render('admin/payments/show', [
             // Hidden from the subscriber's own view; an admin chasing a failed
-            // charge needs DPO's verbatim answer.
+            // charge needs the gateway's verbatim answer.
             'payment' => $payment->makeVisible('gateway_response'),
         ]);
     }
@@ -80,26 +82,34 @@ class PaymentController extends Controller
     }
 
     /**
-     * Re-ask DPO where a stuck gateway payment actually stands.
+     * Re-ask the gateway where a stuck payment actually stands.
      *
      * This is the only admin action a gateway payment gets: the right move on
      * one that never resolved is to fetch the truth, not to assert it.
      */
-    public function verify(Payment $payment, DpoReconciler $reconciler): \Illuminate\Http\RedirectResponse
+    public function verify(Payment $payment, DpoReconciler $dpo, RedstoneReconciler $redstone): \Illuminate\Http\RedirectResponse
     {
+        if ($payment->isRedstone()) {
+            abort_unless($payment->redstone_reference, 404);
+
+            $payment = $redstone->reconcileOne($payment);
+
+            return back()->with('success', "Redstone reports this payment as {$payment->gateway_status}.");
+        }
+
         abort_unless($payment->isGateway() && $payment->dpo_transaction_token, 404);
 
-        $status = $reconciler->reconcileOne($payment);
+        $status = $dpo->reconcileOne($payment);
 
         return back()->with('success', "DPO reports this payment as {$status}.");
     }
 
     /**
-     * A gateway payment is settled by DPO and nobody else. Hand-confirming one
-     * would activate a subscription against money that may never have moved.
+     * A gateway payment is settled by the gateway and nobody else. Hand-confirming
+     * one would activate a subscription against money that may never have moved.
      */
     private function refuseGateway(Payment $payment): void
     {
-        abort_if($payment->isGateway(), 403, 'Gateway payments are settled by DPO. Use Verify instead.');
+        abort_if($payment->isGateway(), 403, 'Gateway payments are settled by the payment provider. Use Verify instead.');
     }
 }

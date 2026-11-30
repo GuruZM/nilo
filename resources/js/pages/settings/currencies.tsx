@@ -1,8 +1,8 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Coins, Pencil, Plus, SearchX, Trash2, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 import {
     Chip,
@@ -120,8 +120,10 @@ export default function Currencies({
                 {/* Header */}
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="min-w-0">
-                        <h1 className="text-base font-semibold">Currencies</h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
+                        <h1 className="text-base font-semibold text-white">
+                            Currencies
+                        </h1>
+                        <p className="mt-0.5 text-sm text-white/70">
                             Add, edit, activate and remove the currencies your
                             business bills in.
                         </p>

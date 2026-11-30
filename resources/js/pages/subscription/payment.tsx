@@ -10,29 +10,32 @@ import {
 import NiloSpinner from '@/components/nilo-spinner';
 import { GateShell } from '@/components/subscription/gate-shell';
 import { formatMoney } from '@/lib/money';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { ChargeQuote, CouponQuote, Plan, SharedData } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     Building2,
     ChevronDown,
-    CreditCard,
     Phone,
+    Smartphone,
     Sparkles,
     TicketPercent,
     Upload,
     X,
 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 interface PaymentProps {
     plan: Plan;
     quote: CouponQuote;
     couponCode: string;
-    dpoEnabled: boolean;
-    /** Only currencies the FX table can actually price this plan in. */
-    currencies: string[];
-    currency: string;
+    /**
+     * Off only while the Redstone keys are missing, in which case the page
+     * takes manual payments alone.
+     */
+    redstoneEnabled: boolean;
+    /** The total priced into the gateway's currency, when the FX table can. */
     charge: ChargeQuote | null;
 }
 
@@ -61,23 +64,44 @@ export default function Payment({
     plan,
     quote,
     couponCode,
-    dpoEnabled,
-    currencies,
-    currency,
+    redstoneEnabled,
     charge,
 }: PaymentProps) {
     const [method, setMethod] = useState<PaymentMethod>('mobile_money');
     const [code, setCode] = useState(couponCode);
     const [checking, setChecking] = useState(false);
-    const [showManual, setShowManual] = useState(!dpoEnabled);
-    const [payingOnline, setPayingOnline] = useState(false);
+    const [showManual, setShowManual] = useState(!redstoneEnabled);
 
     /**
-     * A gateway handoff that fails comes back as a redirect carrying a flash
-     * message. This page renders outside the app chrome and so has no toaster
-     * to catch it — without this the button reads as dead.
+     * A payment that fails comes back to this page as a redirect carrying a
+     * flash message, shown as a toast. The server writes a short headline from
+     * Redstone's answer (Not enough balance, Wrong PIN) and puts what to do
+     * next underneath, so the toast stays up long enough to read. Keyed on the
+     * flash object rather than its text, so a second decline with the same
+     * reason still shows; partial reloads such as applying a coupon keep the
+     * old object and stay quiet.
      */
     const { flash } = usePage<SharedData>().props;
+
+    useEffect(() => {
+        const show = (
+            notify: typeof toast.error,
+            message: string | undefined,
+        ) => {
+            if (!message) {
+                return;
+            }
+
+            if (flash?.title) {
+                notify(flash.title, { description: message, duration: 10000 });
+            } else {
+                notify(message);
+            }
+        };
+
+        show(toast.error, flash?.error);
+        show(toast.info, flash?.info);
+    }, [flash]);
 
     const money = (amount: number): string =>
         formatMoney(amount, quote.currency_code);
@@ -109,20 +133,17 @@ export default function Payment({
      * Re-prices the page against the server rather than doing the arithmetic
      * here, so what the customer sees is what the purchase endpoint will charge.
      */
-    const reprice = (nextCode: string, nextCurrency = currency) => {
+    const reprice = (nextCode: string) => {
         setChecking(true);
 
         router.get(
             `/subscription/payment/${plan.id}`,
-            {
-                ...(nextCode ? { coupon: nextCode } : {}),
-                ...(nextCurrency ? { currency: nextCurrency } : {}),
-            },
+            nextCode ? { coupon: nextCode } : {},
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
-                only: ['quote', 'couponCode', 'charge', 'currency'],
+                only: ['quote', 'couponCode', 'charge'],
                 onFinish: () => setChecking(false),
             },
         );
@@ -134,21 +155,30 @@ export default function Payment({
     };
 
     /**
-     * The gateway path posts nothing but the plan, the code and the currency —
-     * the server re-derives the total and hands back a redirect to DPO.
+     * The mobile money path posts the plan, the code and the number. The server
+     * re-derives the total, opens the payment at Redstone and pushes the
+     * approval prompt to the phone, then lands on the status page to wait.
      */
-    const payWithDpo = () => {
-        setPayingOnline(true);
+    const momo = useForm({
+        plan_id: plan.id,
+        coupon_code: '',
+        msisdn: '',
+    });
 
-        router.post(
-            '/subscription/payment/dpo',
-            {
-                plan_id: plan.id,
-                coupon_code: applied?.code ?? '',
-                currency,
-            },
-            { onFinish: () => setPayingOnline(false) },
-        );
+    const payWithRedstone = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        momo.transform((current) => ({
+            ...current,
+            coupon_code: applied?.code ?? '',
+        }));
+
+        // State is kept so a declined payment returns with the number still
+        // filled in, ready to try again.
+        momo.post('/subscription/payment/redstone', {
+            preserveState: true,
+            preserveScroll: true,
+        });
     };
 
     const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -174,6 +204,10 @@ export default function Payment({
     };
 
     const amount = money(quote.total);
+    /** What the gateway will take, which is the total unless it was converted. */
+    const chargeLabel = charge
+        ? formatMoney(charge.amount, charge.currency)
+        : amount;
 
     return (
         <GateShell
@@ -191,18 +225,6 @@ export default function Payment({
             backHref="/subscription/select"
         >
             <Head title="Payment" />
-
-            {flash?.error ? (
-                <p className="mb-4 rounded-2xl bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-400">
-                    {flash.error}
-                </p>
-            ) : null}
-
-            {flash?.info ? (
-                <p className="mb-4 rounded-2xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-                    {flash.info}
-                </p>
-            ) : null}
 
             <Panel className="mb-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
@@ -312,47 +334,20 @@ export default function Payment({
                     </form>
                 ) : (
                     <>
-                        {dpoEnabled ? (
-                            <div className="mb-4 flex flex-col gap-3">
+                        {redstoneEnabled ? (
+                            <form
+                                onSubmit={payWithRedstone}
+                                className="mb-4 flex flex-col gap-3"
+                            >
                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                    <CreditCard className="h-4 w-4 text-brand-600 dark:text-brand-300" />
-                                    Pay by card or mobile money
+                                    <Smartphone className="h-4 w-4 text-brand-600 dark:text-brand-300" />
+                                    Pay with mobile money
                                 </div>
-
-                                {currencies.length > 1 ? (
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-xs text-muted-foreground">
-                                            Pay in
-                                        </span>
-                                        {currencies.map((code) => (
-                                            <Chip
-                                                key={code}
-                                                active={currency === code}
-                                                disabled={checking}
-                                                onClick={() =>
-                                                    reprice(
-                                                        applied?.code ?? '',
-                                                        code,
-                                                    )
-                                                }
-                                            >
-                                                {code}
-                                            </Chip>
-                                        ))}
-                                    </div>
-                                ) : null}
 
                                 <SoftTile className="flex flex-col gap-2">
                                     <TotalRow
                                         label="You will be charged"
-                                        value={
-                                            charge
-                                                ? formatMoney(
-                                                      charge.amount,
-                                                      charge.currency,
-                                                  )
-                                                : amount
-                                        }
+                                        value={chargeLabel}
                                         strong
                                     />
                                     {charge?.rate ? (
@@ -369,25 +364,51 @@ export default function Payment({
                                     ) : null}
                                 </SoftTile>
 
-                                <PillButton
-                                    type="button"
-                                    className="w-full"
-                                    onClick={payWithDpo}
-                                    disabled={payingOnline || checking}
+                                <FormField
+                                    label="Mobile money number"
+                                    htmlFor="msisdn"
+                                    required
                                 >
-                                    {payingOnline ? (
+                                    <input
+                                        id="msisdn"
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        placeholder="0971234567"
+                                        value={momo.data.msisdn}
+                                        onChange={(e) =>
+                                            momo.setData(
+                                                'msisdn',
+                                                e.target.value,
+                                            )
+                                        }
+                                        className={fieldInputClass}
+                                    />
+                                    {momo.errors.msisdn ? (
+                                        <p className="text-xs text-destructive">
+                                            {momo.errors.msisdn}
+                                        </p>
+                                    ) : null}
+                                </FormField>
+
+                                <PillButton
+                                    type="submit"
+                                    className="w-full"
+                                    disabled={momo.processing || checking}
+                                >
+                                    {momo.processing ? (
                                         <>
                                             <NiloSpinner size={16} />
-                                            Opening secure checkout…
+                                            Sending request to your phone…
                                         </>
                                     ) : (
-                                        `Pay ${charge ? formatMoney(charge.amount, charge.currency) : amount}`
+                                        `Pay ${chargeLabel}`
                                     )}
                                 </PillButton>
 
                                 <p className="text-center text-xs text-muted-foreground">
-                                    You will be taken to DPO Pay to complete
-                                    your payment securely.
+                                    Airtel Money or MTN MoMo. Approve the
+                                    request on your phone to activate your plan.
                                 </p>
 
                                 <PillButton
@@ -405,7 +426,7 @@ export default function Payment({
                                     />
                                     Pay another way
                                 </PillButton>
-                            </div>
+                            </form>
                         ) : null}
 
                         {showManual ? (

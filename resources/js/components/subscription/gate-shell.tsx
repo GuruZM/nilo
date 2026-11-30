@@ -1,4 +1,5 @@
 import AppLogoIcon from '@/components/app-logo-icon';
+import { AppToaster } from '@/components/app-toaster';
 import { home } from '@/routes';
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
@@ -32,6 +33,7 @@ export function GateShell({
 
     return (
         <div className="flex min-h-svh flex-col items-center justify-center bg-canvas px-4 py-10">
+            <AppToaster />
             <div className={`w-full ${maxWidth}`}>
                 <div className="mb-8 flex flex-col items-center gap-3 text-center">
                     <Link href={home()}>

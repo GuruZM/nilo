@@ -58,7 +58,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const STATUS_TABS = ['pending', 'confirmed', 'rejected', 'all'] as const;
-const METHOD_TABS = ['all', 'dpo', 'manual'] as const;
+const METHOD_TABS = ['all', 'gateway', 'manual'] as const;
+
+/** Settled by a gateway rather than by an admin; the only action is to re-ask it. */
+const GATEWAY_METHODS = ['dpo', 'redstone'];
 
 const METHOD_LABELS: Record<string, string> = {
     mobile_money: 'Mobile money',
@@ -67,6 +70,7 @@ const METHOD_LABELS: Record<string, string> = {
     bank_transfer: 'Bank transfer',
     coupon: 'Coupon',
     dpo: 'Card / mobile money',
+    redstone: 'Mobile money · Redstone',
 };
 
 const methodLabel = (method: string): string => METHOD_LABELS[method] ?? method;
@@ -132,7 +136,7 @@ export default function PaymentsIndex({
                                 active={(filters.method ?? 'all') === tab}
                                 onClick={() => filterBy({ method: tab })}
                             >
-                                {tab === 'dpo' ? 'gateway' : tab}
+                                {tab}
                             </Chip>
                         ))}
                     </div>
@@ -271,10 +275,11 @@ export default function PaymentsIndex({
                                                     'rounded-r-2xl text-right',
                                                 )}
                                             >
-                                                {payment.payment_method ===
-                                                'dpo' ? (
-                                                    /* DPO settles its own payments — the only
-                                                       useful admin action is to re-ask it. */
+                                                {GATEWAY_METHODS.includes(
+                                                    payment.payment_method,
+                                                ) ? (
+                                                    /* A gateway settles its own payments — the
+                                                       only useful admin action is to re-ask it. */
                                                     <div className="flex items-center justify-end gap-2">
                                                         <StatusPill
                                                             status={

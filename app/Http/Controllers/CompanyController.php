@@ -7,7 +7,9 @@ use App\Models\Company;
 use App\Models\Invoice;
 use App\Services\CurrencyRollup;
 use App\Services\SubscriptionLimitService;
+use App\Services\TemplateProvisioner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -249,7 +251,7 @@ class CompanyController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, TemplateProvisioner $templates)
     {
         $user = $request->user();
         $limiter = new SubscriptionLimitService($user);
@@ -299,26 +301,36 @@ class CompanyController extends Controller
                 $logoPath = $request->file('logo')->store('company-logos', 'public');
             }
 
-            $company = \App\Models\Company::create([
-                'owner_id' => $user->id,
-                'name' => $data['name'],
-                'slug' => \App\Support\Slug::uniqueCompanySlug($data['name']),
-                'type' => $data['type'],
-                'currency_code' => strtoupper($data['currency_code']),
-                'email' => $data['email'] ?? null,
-                'phone' => $data['phone'] ?? null,
-                'tpin' => $data['tpin'] ?? null,
-                'address' => $data['address'] ?? null,
+            /**
+             * The company, its owner's seat and its default templates land
+             * together. A company with no template cannot issue a document, and
+             * asking a new user to design one first was the wall this removes.
+             */
+            $company = DB::transaction(function () use ($user, $data, $logoPath, $templates): Company {
+                $company = Company::create([
+                    'owner_id' => $user->id,
+                    'name' => $data['name'],
+                    'slug' => \App\Support\Slug::uniqueCompanySlug($data['name']),
+                    'type' => $data['type'],
+                    'currency_code' => strtoupper($data['currency_code']),
+                    'email' => $data['email'] ?? null,
+                    'phone' => $data['phone'] ?? null,
+                    'tpin' => $data['tpin'] ?? null,
+                    'address' => $data['address'] ?? null,
 
-                'primary_color' => $data['primary_color'] ?? null,
-                'logo_path' => $logoPath,
-            ]);
+                    'primary_color' => $data['primary_color'] ?? null,
+                    'logo_path' => $logoPath,
+                ]);
 
-            // Attach membership (owner)
-            $company->users()->attach($user->id, [
-                'is_owner' => true,
-                'status' => 'active',
-            ]);
+                $company->users()->attach($user->id, [
+                    'is_owner' => true,
+                    'status' => 'active',
+                ]);
+
+                $templates->defaultsFor($company->id);
+
+                return $company;
+            });
 
             // Set as current company if none selected yet
             if (! $user->current_company_id) {

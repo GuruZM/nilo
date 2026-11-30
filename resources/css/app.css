@@ -205,3 +205,40 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+ * Sileo toasts in the brand palette: solid primary blue with white text,
+ * brand-400 for warnings and destructive red for errors. Left unlayered so
+ * it outranks the styles Sileo injects at runtime.
+ */
+[data-sileo-viewport] {
+    --sileo-state-success: var(--primary-foreground);
+    --sileo-state-loading: var(--primary-foreground);
+    --sileo-state-error: #ffffff;
+    --sileo-state-warning: #ffffff;
+    --sileo-state-info: var(--primary-foreground);
+    --sileo-state-action: var(--primary-foreground);
+}
+
+[data-sileo-viewport] [data-sileo-toast] [data-sileo-svg] rect {
+    fill: var(--primary);
+}
+
+[data-sileo-viewport]
+    [data-sileo-toast][data-state='warning']
+    [data-sileo-svg]
+    rect {
+    fill: var(--color-brand-400);
+}
+
+[data-sileo-viewport]
+    [data-sileo-toast][data-state='error']
+    [data-sileo-svg]
+    rect {
+    fill: var(--destructive);
+}
+
+[data-sileo-viewport] [data-sileo-description] {
+    color: var(--primary-foreground);
+    opacity: 0.8;
+}

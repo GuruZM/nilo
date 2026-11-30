@@ -39,10 +39,12 @@ interface PaymentShowProps {
         payment_reference: string | null;
         company_ref: string | null;
         dpo_transaction_token: string | null;
+        redstone_reference: string | null;
         phone_number: string | null;
         pop_file_path: string | null;
         status: string;
         gateway_status: string | null;
+        failure_reason: string | null;
         gateway_response: Record<string, unknown> | null;
         admin_notes: string | null;
         created_at: string;
@@ -62,10 +64,18 @@ const METHOD_LABELS: Record<string, string> = {
     bank_transfer: 'Bank transfer',
     coupon: 'Coupon',
     dpo: 'Card / mobile money',
+    redstone: 'Mobile money · Redstone',
+};
+
+/** The gateways that settle their own payments, by the name an admin knows them by. */
+const GATEWAY_NAMES: Record<string, string> = {
+    dpo: 'DPO',
+    redstone: 'Redstone',
 };
 
 export default function PaymentShow({ payment }: PaymentShowProps) {
-    const isGateway = payment.payment_method === 'dpo';
+    const gateway = GATEWAY_NAMES[payment.payment_method];
+    const isGateway = gateway !== undefined;
     const [showRaw, setShowRaw] = useState(false);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Admin', href: '/admin' },
@@ -223,11 +233,11 @@ export default function PaymentShow({ payment }: PaymentShowProps) {
                                         onClick={handleVerify}
                                     >
                                         <RefreshCw className="h-4 w-4" />
-                                        Verify with DPO
+                                        Verify with {gateway}
                                     </PillButton>
                                     <span className="text-xs text-muted-foreground">
-                                        DPO settles this payment — it cannot be
-                                        confirmed by hand.
+                                        {gateway} settles this payment — it
+                                        cannot be confirmed by hand.
                                     </span>
                                 </div>
                             ) : null
@@ -254,7 +264,7 @@ export default function PaymentShow({ payment }: PaymentShowProps) {
                             <PanelHeader
                                 icon={CreditCard}
                                 title="Gateway"
-                                subtitle="What DPO was asked for, and what it said."
+                                subtitle={`What ${gateway} was asked for, and what it said.`}
                             />
 
                             <SoftTile className="flex flex-col gap-2">
@@ -286,14 +296,29 @@ export default function PaymentShow({ payment }: PaymentShowProps) {
                                     label="Our reference"
                                     value={payment.company_ref ?? '—'}
                                 />
-                                <TotalRow
-                                    label="DPO token"
-                                    value={
-                                        payment.dpo_transaction_token
-                                            ? `${payment.dpo_transaction_token.slice(0, 12)}…`
-                                            : '—'
-                                    }
-                                />
+                                {payment.payment_method === 'redstone' ? (
+                                    <TotalRow
+                                        label="Redstone reference"
+                                        value={
+                                            payment.redstone_reference ?? '—'
+                                        }
+                                    />
+                                ) : (
+                                    <TotalRow
+                                        label="DPO token"
+                                        value={
+                                            payment.dpo_transaction_token
+                                                ? `${payment.dpo_transaction_token.slice(0, 12)}…`
+                                                : '—'
+                                        }
+                                    />
+                                )}
+                                {payment.failure_reason ? (
+                                    <TotalRow
+                                        label="Reason"
+                                        value={payment.failure_reason}
+                                    />
+                                ) : null}
                                 {payment.verified_at ? (
                                     <TotalRow
                                         label="Last verified"

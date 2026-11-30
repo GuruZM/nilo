@@ -3,8 +3,10 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import NavigationLoader from './components/navigation-loader';
 import { initializeTheme } from './hooks/use-appearance';
 import { syncCsrfToken } from './lib/csrf';
+import { initializeHaptics } from './lib/haptics';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -18,11 +20,18 @@ createInertiaApp({
     setup({ el, App, props }) {
         const root = createRoot(el);
 
-        root.render(<App {...props} />);
+        root.render(
+            <>
+                <App {...props} />
+                <NavigationLoader />
+            </>,
+        );
     },
-    progress: {
-        color: '#4B5563',
-    },
+    /**
+     * Inertia's own progress bar is switched off; `NavigationLoader` listens to
+     * the same router events and shows the brand spinner instead.
+     */
+    progress: false,
 });
 
 /**
@@ -53,3 +62,5 @@ router.on('finish', (event) => {
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+initializeHaptics();

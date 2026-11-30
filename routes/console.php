@@ -25,6 +25,15 @@ Schedule::command('dpo:reconcile')
     ->withoutOverlapping();
 
 /**
+ * A mobile money prompt lives a few minutes on the handset, so a Redstone
+ * payment nobody answered is checked and closed every minute. Redstone is
+ * asked first; a payment it still reports pending is the only kind expired.
+ */
+Schedule::command('redstone:expire-pending')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+/**
  * Reminds subscribers as their payment falls due and pauses whoever is still
  * unpaid once the grace period ends. Hourly, so each reminder lands within an
  * hour of its threshold — near the time of day the customer last paid — and

@@ -14,12 +14,19 @@ class Payment extends Model
     use HasFactory;
 
     /**
-     * The payment_method value that marks a row as settled by DPO. The other
-     * values — mobile_money, bank_transfer, coupon — are all hand-settled.
-     * Payments taken before the manual routes were reworked carry the retired
-     * airtel_money value and are still hand-settled the same way.
+     * The payment_method values that mark a row as settled by a gateway rather
+     * than by an admin. DPO is the card and mobile money hosted page; Redstone
+     * is the mobile money prompt. The other values — mobile_money,
+     * bank_transfer, coupon — are all hand-settled. Payments taken before the
+     * manual routes were reworked carry the retired airtel_money value and are
+     * still hand-settled the same way.
      */
     public const METHOD_DPO = 'dpo';
+
+    public const METHOD_REDSTONE = 'redstone';
+
+    /** @var list<string> */
+    public const GATEWAY_METHODS = [self::METHOD_DPO, self::METHOD_REDSTONE];
 
     protected $fillable = [
         'user_id',
@@ -39,10 +46,12 @@ class Payment extends Model
         'payment_reference',
         'company_ref',
         'dpo_transaction_token',
+        'redstone_reference',
         'phone_number',
         'pop_file_path',
         'status',
         'gateway_status',
+        'failure_reason',
         'gateway_response',
         'admin_notes',
         'confirmed_by',
@@ -130,7 +139,12 @@ class Payment extends Model
      */
     public function isGateway(): bool
     {
-        return $this->payment_method === self::METHOD_DPO;
+        return in_array($this->payment_method, self::GATEWAY_METHODS, true);
+    }
+
+    public function isRedstone(): bool
+    {
+        return $this->payment_method === self::METHOD_REDSTONE;
     }
 
     /**
@@ -152,6 +166,26 @@ class Payment extends Model
             ->where('status', 'pending')
             ->whereNotNull('dpo_transaction_token')
             ->where('created_at', '>=', now()->subHours((int) config('services.dpo.ptl_hours', 24)));
+    }
+
+    /**
+     * Gateway checkouts this user could still complete, at either gateway.
+     *
+     * Redstone has no cancel call, so a prompt once sent stays approvable until
+     * the operator times it out, and a DPO transaction stays payable for its
+     * PTL whether or not the customer ever returns to it. Every one of these is
+     * a payment that could still be approved, and a new checkout has to reckon
+     * with them first.
+     *
+     * @param  Builder<Payment>  $query
+     * @return Builder<Payment>
+     */
+    public function scopeOpenGatewayCheckouts(Builder $query, User $user): Builder
+    {
+        return $query
+            ->where('user_id', $user->id)
+            ->whereIn('payment_method', self::GATEWAY_METHODS)
+            ->where('status', 'pending');
     }
 
     /**

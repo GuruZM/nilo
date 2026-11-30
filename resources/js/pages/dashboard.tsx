@@ -29,9 +29,9 @@ import {
 } from 'recharts';
 
 import AppLayout from '@/layouts/app-layout';
+import { toast } from '@/lib/toast';
 import { dashboard } from '@/routes';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
-import { toast } from 'sonner';
 
 import {
     Dialog,

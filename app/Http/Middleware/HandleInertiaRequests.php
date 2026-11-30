@@ -78,6 +78,12 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
 
                 /**
+                 * A short headline for whichever message above is set, shown
+                 * as the toast's title with the message underneath.
+                 */
+                'title' => fn () => $request->session()->get('title'),
+
+                /**
                  * Set when a client or supplier is created from inside a
                  * half-built document. The builder redirects back to itself, so
                  * these ids are the only way the picker can tell which of the

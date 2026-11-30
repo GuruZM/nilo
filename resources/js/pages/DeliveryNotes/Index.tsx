@@ -307,10 +307,10 @@ export default function DeliveryNotesIndex({
                             <Truck className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your delivery notes
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasNotes && isFiltered
                                     ? `${rangeLabel} of ${visibleNotes.length} matching • ${deliveryNotes.length} total`
                                     : `${rangeLabel} of ${deliveryNotes.length} total`}

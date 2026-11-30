@@ -1,5 +1,6 @@
 // resources/js/Pages/Companies/Index.tsx
 import AppLayout from '@/layouts/app-layout';
+import { toast } from '@/lib/toast';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -21,7 +22,6 @@ import {
     X,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 import type { PageProps } from '../../types';
 
 import {
@@ -352,10 +352,10 @@ export default function CompaniesIndex({
                             <Building2 className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your companies
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasCompanies && query.trim()
                                     ? `${visibleCompanies.length} of ${companies.length} shown`
                                     : `${companies.length} total`}

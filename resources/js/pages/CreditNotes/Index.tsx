@@ -301,10 +301,10 @@ export default function CreditNotesIndex({
                             <ReceiptText className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your credit notes
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasCreditNotes && isFiltered
                                     ? `${rangeLabel} of ${visibleCreditNotes.length} matching • ${creditNotes.length} total`
                                     : `${rangeLabel} of ${creditNotes.length} total`}

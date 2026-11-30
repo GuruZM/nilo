@@ -1,3 +1,4 @@
+import { toast } from '@/lib/toast';
 import { Head, router, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -9,7 +10,6 @@ import {
     Receipt,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import {
     Chip,
@@ -170,15 +170,15 @@ export default function PurchaseOrderShow({
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                         <span className="flex items-center gap-2">
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-sm text-white/70">
                                 Status
                             </span>
                             <StatusPill status={purchaseOrder.status} />
                         </span>
 
                         {/* Who the order is placed with, said in the header. */}
-                        <span className="flex min-w-0 items-center gap-1.5 text-sm">
-                            <Factory className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="flex min-w-0 items-center gap-1.5 text-sm text-white">
+                            <Factory className="h-4 w-4 shrink-0 text-white/70" />
                             <span className="truncate font-medium">
                                 {purchaseOrder.supplier?.name ?? 'No supplier'}
                             </span>

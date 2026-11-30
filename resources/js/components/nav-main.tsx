@@ -8,6 +8,35 @@ import { cn } from '@/lib/utils';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+
+/**
+ * The chain of titles from a top-level group down to the deepest open one, or
+ * null until the user first toggles something (rows then follow the page).
+ * Holding a single chain is what makes the rail an accordion: opening a group
+ * replaces the chain, so every sibling branch - including those rendered by a
+ * different NavMain - closes, while the new group's ancestors stay open.
+ */
+type NavAccordion = {
+    openPath: string[] | null;
+    setOpenPath: (path: string[]) => void;
+};
+
+const NavAccordionContext = createContext<NavAccordion | null>(null);
+
+export function NavAccordionProvider({ children }: { children: ReactNode }) {
+    const [openPath, setOpenPath] = useState<string[] | null>(null);
+
+    return (
+        <NavAccordionContext.Provider value={{ openPath, setOpenPath }}>
+            {children}
+        </NavAccordionContext.Provider>
+    );
+}
+
+const isPrefixOf = (prefix: string[], path: string[]): boolean =>
+    prefix.length <= path.length &&
+    prefix.every((title, index) => path[index] === title);
 
 const resolveHref = (href?: NavItem['href']): string => {
     if (!href) {
@@ -69,12 +98,15 @@ const chevronClass =
 function NavItemNode({
     item,
     currentPath,
-    depth = 0,
+    ancestors = [],
 }: {
     item: NavItem;
     currentPath: string;
-    depth?: number;
+    ancestors?: string[];
 }) {
+    const { openPath, setOpenPath } = useContext(NavAccordionContext)!;
+    const depth = ancestors.length;
+    const path = [...ancestors, item.title];
     const hasChildren = (item.items?.length ?? 0) > 0;
     const href = resolveHref(item.href);
     const linkHref = item.href;
@@ -82,10 +114,15 @@ function NavItemNode({
     const isTopLevel = depth === 0;
 
     if (hasChildren) {
+        const isOpen = openPath ? isPrefixOf(path, openPath) : isActive;
+
         return (
             <li>
                 <Collapsible
-                    defaultOpen={isActive}
+                    open={isOpen}
+                    onOpenChange={(open) =>
+                        setOpenPath(open ? path : ancestors)
+                    }
                     className="group/collapsible"
                 >
                     <CollapsibleTrigger
@@ -121,7 +158,7 @@ function NavItemNode({
                                     key={`${item.title}-${child.title}`}
                                     item={child}
                                     currentPath={currentPath}
-                                    depth={depth + 1}
+                                    ancestors={path}
                                 />
                             ))}
                         </ul>
@@ -170,6 +207,16 @@ export function NavMain({
 }) {
     const page = usePage();
     const currentPath = page.url;
+    const sharedAccordion = useContext(NavAccordionContext);
+
+    // Standalone use still behaves as an accordion within this one list.
+    if (!sharedAccordion) {
+        return (
+            <NavAccordionProvider>
+                <NavMain items={items} label={label} />
+            </NavAccordionProvider>
+        );
+    }
 
     return (
         <SidebarGroup className="px-3 py-0">

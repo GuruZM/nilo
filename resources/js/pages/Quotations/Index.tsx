@@ -300,10 +300,10 @@ export default function QuotationsIndex({
                             <FileSignature className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your quotations
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasQuotations && isFiltered
                                     ? `${rangeLabel} of ${visibleQuotations.length} matching • ${quotations.length} total`
                                     : `${rangeLabel} of ${quotations.length} total`}

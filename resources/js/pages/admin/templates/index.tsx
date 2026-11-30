@@ -7,10 +7,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { toast } from '@/lib/toast';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { LayoutTemplate } from 'lucide-react';
-import { toast } from 'sonner';
 
 interface CompanyOption {
     id: number;

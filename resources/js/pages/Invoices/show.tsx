@@ -1,6 +1,6 @@
 // resources/js/Pages/Invoices/Show.tsx
+import { toast } from '@/lib/toast';
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import { motion } from 'framer-motion';
 import {
     Download,
     Eye,
@@ -13,7 +13,6 @@ import {
     Wallet,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import ConfettiBurst from '@/components/confetti-burst';
 import {
@@ -26,22 +25,15 @@ import {
     StatusPill,
     TotalRow,
 } from '@/components/dashboard/primitives';
+import {
+    DocumentItemsTable,
+    type DocumentItemRow,
+} from '@/components/documents/document-items-table';
 import { Money } from '@/components/money';
 import SendDocumentButton from '@/components/send-document-button';
 import AppLayout from '@/layouts/app-layout';
-import { cn } from '@/lib/utils';
+import { type ItemColumn } from '@/lib/item-columns';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
-
-type InvoiceItem = {
-    id: number;
-    description: string;
-    unit?: string | null;
-    quantity: number;
-    unit_price: number;
-    discount: number;
-    tax: number;
-    line_total: number;
-};
 
 /** One receipt in the invoice's ledger. */
 type InvoicePaymentRow = {
@@ -87,7 +79,7 @@ type Invoice = {
         email?: string | null;
         contact_person?: string | null;
     };
-    items: InvoiceItem[];
+    items: DocumentItemRow[];
 
     /** Set only when this invoice was raised from a quotation. */
     quotation?: { id: number; number: string | null } | null;
@@ -95,10 +87,13 @@ type Invoice = {
 
 export default function InvoiceShow({
     invoice,
+    itemColumns,
     paymentMethods,
     justCreated = false,
 }: {
     invoice: Invoice;
+    /** The columns this invoice's template prints. */
+    itemColumns: ItemColumn[];
     paymentMethods: PaymentMethod[];
     justCreated?: boolean;
 }) {
@@ -254,9 +249,7 @@ export default function InvoiceShow({
                 {/* Header */}
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex min-w-0 items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                            Status
-                        </span>
+                        <span className="text-sm text-white/70">Status</span>
                         <StatusPill status={invoice.status} />
                     </div>
 
@@ -357,88 +350,11 @@ export default function InvoiceShow({
                             )}
                         </div>
 
-                        <div className="-mx-1 mt-5 overflow-x-auto px-1">
-                            <table className="w-full min-w-[34rem] border-separate border-spacing-y-1.5 text-sm">
-                                <thead>
-                                    <tr className="text-left text-xs text-muted-foreground">
-                                        <th className="px-3 pb-1 font-medium">
-                                            Description
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Qty
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Price
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Line
-                                        </th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                    {invoice.items.map((item, index) => (
-                                        <motion.tr
-                                            key={item.id}
-                                            initial={{ opacity: 0, y: 8 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{
-                                                duration: 0.22,
-                                                delay: Math.min(
-                                                    0.03 * index,
-                                                    0.18,
-                                                ),
-                                            }}
-                                            className="group"
-                                        >
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'rounded-l-2xl',
-                                                )}
-                                            >
-                                                <div className="min-w-0">
-                                                    <div className="truncate font-medium">
-                                                        {item.description}
-                                                    </div>
-                                                    {item.unit ? (
-                                                        <div className="mt-0.5 text-xs text-muted-foreground">
-                                                            Unit: {item.unit}
-                                                        </div>
-                                                    ) : null}
-                                                </div>
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'text-right tabular-nums',
-                                                )}
-                                            >
-                                                {Number(item.quantity).toFixed(
-                                                    2,
-                                                )}
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'text-right tabular-nums',
-                                                )}
-                                            >
-                                                {money(Number(item.unit_price))}
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'rounded-r-2xl text-right font-semibold tabular-nums',
-                                                )}
-                                            >
-                                                {money(Number(item.line_total))}
-                                            </td>
-                                        </motion.tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <DocumentItemsTable
+                            items={invoice.items}
+                            columns={itemColumns}
+                            money={money}
+                        />
 
                         {invoice.notes || invoice.terms ? (
                             <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -729,10 +645,6 @@ export default function InvoiceShow({
 }
 
 /** Rows read as tinted tiles rather than ruled lines, matching the panels. */
-const cellClass = cn(
-    'bg-muted/40 px-3 py-3 align-middle transition dark:bg-white/5',
-    'group-hover:bg-brand-50/70 dark:group-hover:bg-brand-500/10',
-);
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
     return (

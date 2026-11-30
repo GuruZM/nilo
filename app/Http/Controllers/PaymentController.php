@@ -10,10 +10,14 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\CouponService;
 use App\Services\Dpo\DpoCharge;
+use App\Services\Redstone\RedstoneClient;
+use App\Services\Redstone\RedstoneGuidance;
+use App\Services\Redstone\RedstoneReconciler;
 use App\Services\SubscriptionActivator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,6 +27,8 @@ class PaymentController extends Controller
         private CouponService $coupons,
         private SubscriptionActivator $activator,
         private DpoCharge $charge,
+        private RedstoneReconciler $redstone,
+        private RedstoneClient $redstoneClient,
     ) {}
 
     public function create(Request $request, Plan $plan): Response
@@ -33,15 +39,36 @@ class PaymentController extends Controller
         $code = trim($request->string('coupon')->toString());
         $quote = $this->coupons->quote($plan, $request->user(), $code);
 
-        $currencies = $this->charge->availableCurrencies($plan->currency_code);
-        $currency = strtoupper($request->string('currency')->toString());
-        $currency = in_array($currency, $currencies, true) ? $currency : $plan->currency_code;
+        $redstoneEnabled = (bool) config('services.redstone.enabled');
+
+        // Switched on before its keys are pasted in, the gateway would take the
+        // customer's number and then be refused by Redstone. Better to fall back
+        // to manual payment and say why in the log than offer a prompt that can
+        // never go out.
+        if ($redstoneEnabled && ! $this->redstoneClient->isConfigured()) {
+            Log::warning('Redstone is enabled but REDSTONE_SECRET_KEY or REDSTONE_PUBLIC_KEY is not set; mobile money checkout hidden.');
+            $redstoneEnabled = false;
+        }
+
+        // Mobile money settles in the customer's own currency, so when Redstone
+        // is on there is nothing to pick: the plan is priced into the gateway's
+        // currency and that is what the page quotes. The currency picker below
+        // belongs to the retired DPO checkout and only applies while its flag
+        // is still on.
+        if ($redstoneEnabled) {
+            $currencies = [strtoupper((string) config('services.redstone.currency', 'ZMW'))];
+            $currency = $currencies[0];
+        } else {
+            $currencies = $this->charge->availableCurrencies($plan->currency_code);
+            $currency = strtoupper($request->string('currency')->toString());
+            $currency = in_array($currency, $currencies, true) ? $currency : $plan->currency_code;
+        }
 
         return Inertia::render('subscription/payment', [
             'plan' => $plan,
             'quote' => $quote,
             'couponCode' => $code,
-            'dpoEnabled' => (bool) config('services.dpo.enabled'),
+            'redstoneEnabled' => $redstoneEnabled,
             'currencies' => $currencies,
             'currency' => $currency,
             'charge' => $this->charge->resolve((float) $quote['total'], $plan->currency_code, $currency),
@@ -139,6 +166,14 @@ class PaymentController extends Controller
         $user = auth()->user();
         $latestPayment = $user->payments()->with('plan')->latest()->first();
 
+        // The page polls while a Redstone prompt is out, and each poll asks
+        // Redstone itself (at most every few seconds), so the plan activates
+        // within seconds of the customer approving even when the webhook is
+        // slow or cannot reach this host.
+        if ($latestPayment?->isRedstone()) {
+            $latestPayment = $this->redstone->refresh($latestPayment);
+        }
+
         // The page is about that payment, so it reports the subscription that
         // payment bought rather than whichever one is currently serving.
         $subscription = $latestPayment?->subscription ?? $user->activeSubscription;
@@ -148,9 +183,18 @@ class PaymentController extends Controller
             'subscription' => $subscription?->load('plan'),
             // Pulled out by hand rather than exposing gateway_response, which
             // also carries card metadata the subscriber has no need to see.
-            'gatewayMessage' => $latestPayment?->isGateway()
-                ? ($latestPayment->gateway_response['ResultExplanation'] ?? null)
-                : null,
+            // Redstone's reason is already in plain language; DPO's is its
+            // own explanation of the result code.
+            'gatewayMessage' => match (true) {
+                $latestPayment === null => null,
+                $latestPayment->isRedstone() => $latestPayment->failure_reason,
+                $latestPayment->isGateway() => $latestPayment->gateway_response['ResultExplanation'] ?? null,
+                default => null,
+            },
+            // What a failed mobile money payment should do next, built from
+            // Redstone's own answer: the failure code, the network and the
+            // number and amount the request was for.
+            'guidance' => $latestPayment === null ? null : RedstoneGuidance::forPayment($latestPayment)?->toArray(),
         ]);
     }
 

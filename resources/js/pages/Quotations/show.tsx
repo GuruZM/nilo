@@ -1,8 +1,7 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { motion } from 'framer-motion';
 import { Download, Eye, FileSignature, Printer, Receipt } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import ConfettiBurst from '@/components/confetti-burst';
 import {
@@ -15,6 +14,10 @@ import {
     TotalRow,
     pillButtonClass,
 } from '@/components/dashboard/primitives';
+import {
+    DocumentItemsTable,
+    type DocumentItemRow,
+} from '@/components/documents/document-items-table';
 import LimitNoticeDialog, {
     type LimitNotice,
 } from '@/components/limit-notice-dialog';
@@ -29,19 +32,8 @@ import {
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/app-layout';
-import { cn } from '@/lib/utils';
+import { type ItemColumn } from '@/lib/item-columns';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
-
-type QuotationItem = {
-    id: number;
-    description: string;
-    unit?: string | null;
-    quantity: number;
-    unit_price: number;
-    discount: number;
-    tax: number;
-    line_total: number;
-};
 
 type Quotation = {
     id: number;
@@ -69,7 +61,7 @@ type Quotation = {
         email?: string | null;
         contact_person?: string | null;
     };
-    items: QuotationItem[];
+    items: DocumentItemRow[];
 };
 
 /** A quotation moves through these in order, but any of them can be set. */
@@ -77,11 +69,14 @@ const STATUSES = ['draft', 'sent', 'accepted', 'expired'] as const;
 
 export default function QuotationShow({
     quotation,
+    itemColumns,
     invoice = null,
     limitNotice = null,
     justCreated = false,
 }: {
     quotation: Quotation;
+    /** The columns this quotation's template prints. */
+    itemColumns: ItemColumn[];
     invoice?: { id: number; number: string | null } | null;
     limitNotice?: LimitNotice | null;
     justCreated?: boolean;
@@ -272,9 +267,7 @@ export default function QuotationShow({
                 {/* Header */}
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex min-w-0 items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                            Status
-                        </span>
+                        <span className="text-sm text-white/70">Status</span>
                         <StatusPill status={quotation.status} />
                     </div>
 
@@ -367,88 +360,11 @@ export default function QuotationShow({
                             />
                         </div>
 
-                        <div className="-mx-1 mt-5 overflow-x-auto px-1">
-                            <table className="w-full min-w-[34rem] border-separate border-spacing-y-1.5 text-sm">
-                                <thead>
-                                    <tr className="text-left text-xs text-muted-foreground">
-                                        <th className="px-3 pb-1 font-medium">
-                                            Description
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Qty
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Price
-                                        </th>
-                                        <th className="px-3 pb-1 text-right font-medium">
-                                            Line
-                                        </th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                    {quotation.items.map((item, index) => (
-                                        <motion.tr
-                                            key={item.id}
-                                            initial={{ opacity: 0, y: 8 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{
-                                                duration: 0.22,
-                                                delay: Math.min(
-                                                    0.03 * index,
-                                                    0.18,
-                                                ),
-                                            }}
-                                            className="group"
-                                        >
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'rounded-l-2xl',
-                                                )}
-                                            >
-                                                <div className="min-w-0">
-                                                    <div className="truncate font-medium">
-                                                        {item.description}
-                                                    </div>
-                                                    {item.unit ? (
-                                                        <div className="mt-0.5 text-xs text-muted-foreground">
-                                                            Unit: {item.unit}
-                                                        </div>
-                                                    ) : null}
-                                                </div>
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'text-right tabular-nums',
-                                                )}
-                                            >
-                                                {Number(item.quantity).toFixed(
-                                                    2,
-                                                )}
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'text-right tabular-nums',
-                                                )}
-                                            >
-                                                {money(Number(item.unit_price))}
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    cellClass,
-                                                    'rounded-r-2xl text-right font-semibold tabular-nums',
-                                                )}
-                                            >
-                                                {money(Number(item.line_total))}
-                                            </td>
-                                        </motion.tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <DocumentItemsTable
+                            items={quotation.items}
+                            columns={itemColumns}
+                            money={money}
+                        />
 
                         {quotation.notes || quotation.terms ? (
                             <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -537,10 +453,6 @@ export default function QuotationShow({
 }
 
 /** Rows read as tinted tiles rather than ruled lines, matching the panels. */
-const cellClass = cn(
-    'bg-muted/40 px-3 py-3 align-middle transition dark:bg-white/5',
-    'group-hover:bg-brand-50/70 dark:group-hover:bg-brand-500/10',
-);
 
 function Info({ label, value }: { label: string; value: string }) {
     return (

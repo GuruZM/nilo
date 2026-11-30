@@ -116,9 +116,11 @@ test('settings collapse behind a single dropdown row instead of a permanent bloc
         ->toContain('href: editProfile()');
 
     // Landing on a settings page has to open the fold, or the active row would
-    // be hidden inside a closed group.
+    // be hidden inside a closed group. The rail is an accordion, so the fold is
+    // controlled: it follows the page until the user first toggles a group.
     expect(file_get_contents(__DIR__.'/../../resources/js/components/nav-main.tsx'))
-        ->toContain('defaultOpen={isActive}');
+        ->toContain('const isOpen = openPath ? isPrefixOf(path, openPath) : isActive;')
+        ->toContain('open={isOpen}');
 });
 
 test('the dropdown animates open and closed and respects reduced motion', function () {
@@ -284,7 +286,7 @@ test('the account settings pages are built from the dashboard panel primitives',
         ->not->toContain('@/components/ui/card');
 });
 
-test('the admin section drops the w-4/5 shell and the content cap so it runs full width', function () {
+test('the admin section drops the w-9/10 shell and the content cap so it runs full width', function () {
     $root = __DIR__.'/../../resources/js';
     $layout = file_get_contents($root.'/layouts/app/app-sidebar-layout.tsx');
 
@@ -300,10 +302,10 @@ test('the admin section drops the w-4/5 shell and the content cap so it runs ful
 
     expect(file_get_contents($root.'/components/app-sidebar.tsx'))
         ->toContain('export const isAdminPath = (url: string): boolean => {')
-        ->toContain("!fullWidth && 'md:left-[10%]'");
+        ->toContain("!fullWidth && 'md:left-[5%]'");
 
     expect(file_get_contents($root.'/components/app-shell.tsx'))
-        ->toContain("!fullWidth && 'md:mx-auto md:w-4/5'");
+        ->toContain("!fullWidth && 'md:mx-auto md:w-9/10'");
 
     // The header repeats the content column's cap so the card edges line up.
     expect(file_get_contents($root.'/components/app-sidebar-header.tsx'))

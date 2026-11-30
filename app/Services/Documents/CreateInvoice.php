@@ -8,6 +8,7 @@ use App\Models\InvoiceItem;
 use App\Models\User;
 use App\Support\DocumentNumber;
 use App\Support\DocumentTotals;
+use App\Support\ItemColumns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -90,6 +91,7 @@ class CreateInvoice
                     'discount' => $row['discount'] ?? 0,
                     'tax' => $row['tax'] ?? 0,
                     'line_total' => $row['line_total'],
+                    'custom_fields' => ItemColumns::cleanValues($row['custom_fields'] ?? null),
                     'sort_order' => $row['sort_order'] ?? 0,
                 ]);
             }

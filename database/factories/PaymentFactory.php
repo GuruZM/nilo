@@ -57,4 +57,23 @@ class PaymentFactory extends Factory
             'charged_currency_code' => $attributes['currency_code'] ?? 'ZMW',
         ]);
     }
+
+    /**
+     * A payment whose prompt is on the phone: Redstone has opened it, the
+     * customer has not yet answered.
+     */
+    public function redstone(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'payment_method' => Payment::METHOD_REDSTONE,
+            'payment_reference' => null,
+            'company_ref' => (string) Str::ulid(),
+            'redstone_reference' => 'PY_RD_'.fake()->regexify('[a-f0-9]{10}'),
+            'phone_number' => '26097'.fake()->numerify('#######'),
+            'status' => 'pending',
+            'gateway_status' => 'pending',
+            'charged_amount' => $attributes['amount'],
+            'charged_currency_code' => $attributes['currency_code'] ?? 'ZMW',
+        ]);
+    }
 }

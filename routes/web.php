@@ -8,6 +8,8 @@ use App\Http\Controllers\EnterpriseInquiryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceTemplateController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\RedstonePaymentController;
+use App\Http\Controllers\RedstoneWebhookController;
 use App\Http\Controllers\SubscriptionController;
 use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/subscription/payment/dpo/{payment}/resume', [DpoPaymentController::class, 'resume'])
         ->whereNumber('payment')
         ->name('subscription.payment.dpo.resume');
+    Route::post('/subscription/payment/redstone', [RedstonePaymentController::class, 'checkout'])
+        ->middleware('throttle:10,1')
+        ->name('subscription.payment.redstone');
     Route::get('/subscription/enterprise', [EnterpriseInquiryController::class, 'create'])->name('subscription.enterprise');
     Route::post('/subscription/enterprise', [EnterpriseInquiryController::class, 'store'])->name('subscription.enterprise.store');
 });
@@ -56,6 +61,15 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::get('/subscription/payment/dpo/cancel', [DpoPaymentController::class, 'cancel'])
         ->name('subscription.payment.dpo.cancel');
 });
+
+/*
+ * Redstone's webhook, public by nature and excluded from CSRF in
+ * bootstrap/app.php. Its body is never trusted: it only names a payment, and
+ * the outcome is re-fetched from Redstone before anything changes.
+ */
+Route::post('/webhooks/redstone', RedstoneWebhookController::class)
+    ->middleware('throttle:240,1')
+    ->name('webhooks.redstone');
 
 // Admin routes (auth + admin role, no subscription required)
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -332,6 +346,9 @@ Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     Route::post('/suppliers', [\App\Http\Controllers\SupplierController::class, 'store'])->name('suppliers.store');
     Route::put('/suppliers/{supplier}', [\App\Http\Controllers\SupplierController::class, 'update'])->name('suppliers.update');
     Route::delete('/suppliers/{supplier}', [\App\Http\Controllers\SupplierController::class, 'destroy'])->name('suppliers.destroy');
+
+    // Business cards
+    Route::get('business-cards', [\App\Http\Controllers\BusinessCardController::class, 'index'])->name('business-cards.index');
 
     // currencies
     Route::get('/settings/currencies', [CurrencyController::class, 'index']);

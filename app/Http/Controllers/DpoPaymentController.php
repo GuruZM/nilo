@@ -212,6 +212,7 @@ class DpoPaymentController extends Controller
      */
     public function resume(Request $request, Payment $payment, DpoClient $client): Response
     {
+        abort_unless((bool) config('services.dpo.enabled'), 404);
         abort_unless($payment->user_id === $request->user()->id, 403);
         abort_unless($payment->isGateway() && $payment->isPending() && $payment->dpo_transaction_token, 404);
 

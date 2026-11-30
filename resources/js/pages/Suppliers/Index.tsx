@@ -1,5 +1,6 @@
 // resources/js/Pages/Suppliers/Index.tsx
 import AppLayout from '@/layouts/app-layout';
+import { toast } from '@/lib/toast';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -14,7 +15,6 @@ import {
     Trash2,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import type { PageProps } from '../../types';
 
@@ -241,10 +241,10 @@ export default function SuppliersIndex({
                                 the heading says it outright rather than leaving
                                 the noun to carry it alone.
                             */}
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your suppliers
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasSuppliers && query.trim()
                                     ? `Who you buy from • ${visibleSuppliers.length} of ${suppliers.length} shown`
                                     : `Who you buy from • ${suppliers.length} total`}

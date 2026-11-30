@@ -255,6 +255,8 @@ class DocumentRules
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+
+            ...ItemColumns::itemRules(),
         ];
     }
 

@@ -1,7 +1,7 @@
+import { toast } from '@/lib/toast';
 import { router, usePage } from '@inertiajs/react';
 import { Building2, Check, ChevronDown, Coins } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import { FloatingMenu, menuRowClass } from '@/components/floating-menu';
 import { useSidebar } from '@/components/ui/sidebar';

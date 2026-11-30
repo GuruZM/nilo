@@ -133,7 +133,7 @@ export function pillButtonClass(
         variant === 'soft' &&
             'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200 dark:hover:bg-brand-500/25',
         variant === 'ghost' &&
-            'bg-muted/60 text-foreground hover:bg-muted dark:bg-white/5 dark:hover:bg-white/10',
+            'bg-muted text-foreground hover:bg-border dark:bg-white/5 dark:hover:bg-white/10',
         className,
     );
 }
@@ -197,7 +197,7 @@ export function Chip({
         'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition',
         active
             ? 'bg-brand text-brand-foreground'
-            : 'bg-muted/60 text-muted-foreground dark:bg-white/5',
+            : 'bg-muted text-muted-foreground dark:bg-white/5',
         interactive &&
             !active &&
             'hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-500/15 dark:hover:text-brand-200',

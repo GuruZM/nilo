@@ -9,11 +9,12 @@ use App\Models\InvoiceTemplate;
  * Resolves the template a document should print through, creating a default
  * when the company has none.
  *
- * Invoices and quotations gate on a template existing, because designing one is
- * part of setting those up. The derived documents do not: making somebody build
- * a delivery note template before they can dispatch goods is a wall, not a
- * feature. They start on the house default and can be styled later through the
- * existing builder.
+ * Invoices and quotations gate on a template existing, so every company is
+ * handed a default for those the moment it is created ({@see defaultsFor()}).
+ * The derived documents provision themselves on first use instead: making
+ * somebody build a delivery note template before they can dispatch goods is a
+ * wall, not a feature. Either way the company starts on the house default and
+ * can restyle it later through the existing builder.
  */
 class TemplateProvisioner
 {
@@ -53,5 +54,31 @@ class TemplateProvisioner
             'is_default' => true,
             'settings' => [],
         ]);
+    }
+
+    /**
+     * The types a company is gated on before it can issue a document. Every
+     * other type provisions itself the first time it is used.
+     *
+     * @return list<DocumentType>
+     */
+    public static function gatedTypes(): array
+    {
+        return [DocumentType::Invoice, DocumentType::Quotation];
+    }
+
+    /**
+     * Gives a company a default template for every gated type it lacks, so a
+     * new company can issue its first invoice without designing one. Types it
+     * already has a template for are left alone.
+     *
+     * @return list<InvoiceTemplate>
+     */
+    public function defaultsFor(int $companyId): array
+    {
+        return array_map(
+            fn (DocumentType $type): InvoiceTemplate => $this->forCompany($companyId, $type),
+            self::gatedTypes(),
+        );
     }
 }

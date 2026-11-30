@@ -15,6 +15,7 @@ class InvoiceItem extends Model
         'discount',
         'tax',
         'line_total',
+        'custom_fields',
         'sort_order',
     ];
 
@@ -24,6 +25,7 @@ class InvoiceItem extends Model
         'discount' => 'decimal:2',
         'tax' => 'decimal:2',
         'line_total' => 'decimal:2',
+        'custom_fields' => 'array',
     ];
 
     public function invoice()

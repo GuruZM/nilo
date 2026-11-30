@@ -1,12 +1,13 @@
 // resources/js/Pages/Settings/InvoiceTemplates/Builder.tsx
+import { toast } from '@/lib/toast';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { LucideIcon } from 'lucide-react';
 import {
     ArrowLeft,
     Check,
     CheckCircle2,
     Eye,
+    Hand,
     Palette,
     Save,
     Settings2,
@@ -14,13 +15,36 @@ import {
     Type,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem } from '@/types/index.d';
+import { type Auth, type BreadcrumbItem } from '@/types/index.d';
 
 import { Panel } from '@/components/dashboard/primitives';
 import NiloSpinner from '@/components/nilo-spinner';
+import {
+    BuilderNav,
+    type BuilderNavStep,
+} from '@/components/template-builder/builder-nav';
+import { ColumnEditor } from '@/components/template-builder/column-editor';
+import {
+    PreviewGuide,
+    type GuideCallout,
+    type PreviewRegion,
+} from '@/components/template-builder/preview-guide';
+import {
+    SheetEditable,
+    SheetEditHint,
+    SheetText,
+    SheetToggle,
+    useSheetEditable,
+} from '@/components/template-builder/sheet-editing';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+    defaultColumns,
+    sameColumns,
+    visibleColumns,
+    type ItemColumn,
+} from '@/lib/item-columns';
 
 // shadcn
 import { Badge } from '@/components/ui/badge';
@@ -43,12 +67,7 @@ import { cn } from '@/lib/utils';
 type Mode = 'create' | 'edit';
 
 type TemplateSettings = {
-    preset:
-        | 'modern_minimal'
-        | 'classic_business'
-        | 'bold_header'
-        | 'wave_premium'
-        | 'meridian';
+    preset: 'wave_premium' | 'meridian';
     brand: {
         primary: string;
         accent: string;
@@ -81,6 +100,8 @@ type TemplateSettings = {
         branch: string;
         swift_code: string;
     };
+    /** The items table's columns, in print order. See App\Support\ItemColumns. */
+    columns: ItemColumn[];
 };
 
 type TemplatePayload = {
@@ -108,6 +129,21 @@ type PresetOption = {
     exclusive: boolean;
 };
 
+/** The active company, printed on the preview sheet in place of a sample one. */
+type PreviewCompany = {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    tpin: string | null;
+    logo_url: string | null;
+};
+
+/** Phone and email on one line, however many of the two are filled in. */
+function contactLine(company: PreviewCompany): string {
+    return [company.phone, company.email].filter(Boolean).join(' • ');
+}
+
 type FlashBag = {
     success?: string | null;
     error?: string | null;
@@ -115,7 +151,32 @@ type FlashBag = {
 };
 
 type BuilderPageProps = {
+    auth: Auth;
     flash?: FlashBag;
+};
+
+/**
+ * The guide opens on its own only on a user's first visit to either builder;
+ * after that it waits for "What does this change?". Kept in the browser, so a
+ * new device or cleared storage shows it once more.
+ */
+const guideSeenKey = (userId: number): string =>
+    `template-builder-guide-seen:${userId}`;
+
+const hasSeenGuide = (userId: number): boolean => {
+    try {
+        return localStorage.getItem(guideSeenKey(userId)) === '1';
+    } catch {
+        return false;
+    }
+};
+
+const markGuideSeen = (userId: number): void => {
+    try {
+        localStorage.setItem(guideSeenKey(userId), '1');
+    } catch {
+        // Storage blocked: the guide just shows again next visit.
+    }
 };
 
 type FormData = {
@@ -126,24 +187,123 @@ type FormData = {
     footer_html: string;
 };
 
-const STEPS: Array<{ key: BuilderStep; title: string; icon: LucideIcon }> = [
-    { key: 'preset', title: 'Preset', icon: Sparkles },
-    { key: 'style', title: 'Style', icon: Palette },
-    { key: 'layout', title: 'Layout', icon: Settings2 },
-    { key: 'content', title: 'Content', icon: Type },
-    { key: 'review', title: 'Review', icon: Eye },
+/** The setters a preview sheet calls when the user edits it in place. */
+type SheetEdits = {
+    setVisibility: (
+        key: keyof TemplateSettings['visibility'],
+        shown: boolean,
+    ) => void;
+    setBank: (key: keyof TemplateSettings['bank'], value: string) => void;
+    setTagline: (value: string) => void;
+    setTerms: (value: string) => void;
+    setFooter: (value: string) => void;
+};
+
+const STEPS: BuilderNavStep<BuilderStep>[] = [
+    {
+        key: 'preset',
+        title: 'Preset',
+        icon: Sparkles,
+    },
+    {
+        key: 'style',
+        title: 'Style',
+        icon: Palette,
+    },
+    {
+        key: 'layout',
+        title: 'Layout',
+        icon: Settings2,
+    },
+    {
+        key: 'content',
+        title: 'Content',
+        icon: Type,
+    },
+    {
+        key: 'review',
+        title: 'Review',
+        icon: Eye,
+    },
 ];
+
+/**
+ * What each section changes on the printed sheet, in the words the preview
+ * callout uses, and the regions it outlines. Copy and regions take the preset
+ * because Meridian ignores the header layout and colours its side panel where
+ * Wave Premium colours a top band; saying so up front is what keeps the
+ * question away from support.
+ */
+const STEP_GUIDE: Record<
+    BuilderStep,
+    {
+        title: string;
+        regions: (preset: TemplateSettings['preset']) => PreviewRegion[];
+        body: (document: string, preset: TemplateSettings['preset']) => string;
+        /** Added when the sheet takes edits in place (tablet and up). */
+        sheetHint?: string;
+    }
+> = {
+    preset: {
+        title: 'Preset',
+        regions: () => ['sheet'],
+        body: (document) =>
+            `The preset is the overall design of your ${document}: the header, the items table and where the totals sit. Pick one here, then use Style, Layout and Content to fine-tune it.`,
+    },
+    style: {
+        title: 'Style',
+        regions: (preset) =>
+            preset === 'meridian'
+                ? ['header', 'table']
+                : ['header', 'table', 'totals'],
+        body: (_document, preset) =>
+            preset === 'meridian'
+                ? 'Primary colours the main text, Header colours the side panel and the table header, and Accent picks out small details like the title dot and tagline. Font changes the typeface across the whole sheet.'
+                : 'Primary colours the main text, Accent colours the table header and the totals box, and Header colours the band at the top. Font and Density change the typeface and spacing across the whole sheet.',
+    },
+    layout: {
+        title: 'Layout',
+        regions: (preset) =>
+            preset === 'meridian'
+                ? ['client', 'table']
+                : ['header', 'client', 'table'],
+        body: (_document, preset) =>
+            preset === 'meridian'
+                ? 'Table style decides how item rows are separated. Table columns names the item columns. The toggles choose whether the logo, client email and contact person print. Meridian keeps its side-panel header whichever header layout is picked.'
+                : 'Header layout moves your logo and the title. Table style decides how item rows are separated. Table columns names the item columns. The toggles choose whether the logo, client email and contact person print.',
+        sheetHint:
+            'On the sheet, hover the logo, client email or contact person and press Hide to leave it off.',
+    },
+    content: {
+        title: 'Content',
+        regions: () => ['blocks', 'footer'],
+        body: (document) =>
+            `These blocks sit under the items table: notes, terms, bank details and signature, plus the footer line at the very bottom. Bank details print on every ${document} that uses this template.`,
+        sheetHint:
+            'Click the terms, bank details or footer on the sheet to type into them, and hover any block to hide it.',
+    },
+    review: {
+        title: 'Review',
+        regions: () => ['sheet'],
+        body: () =>
+            'Nothing on the sheet changes here. Check the summary matches the preview, then save the template.',
+    },
+};
 
 const PRESETS: Array<{
     id: TemplateSettings['preset'];
     name: string;
     description: string;
+    /** Plain-language account of the design, shown on the preview when picked. */
+    explain: string;
     defaults: Partial<TemplateSettings>;
 }> = [
     {
         id: 'wave_premium',
         name: 'Wave Premium',
         description: 'Bold header with wave + accent table + grand total.',
+        explain:
+            'A bold coloured header band with a wave edge, an accent-coloured items table and a grand total box at the top right. Suits a strong brand presence.',
         defaults: {
             brand: {
                 primary: '#111827',
@@ -159,6 +319,8 @@ const PRESETS: Array<{
         name: 'Meridian',
         description:
             'Side panel with a QR code, oversized title and a carded item table.',
+        explain:
+            'A coloured side panel carrying the dates and client details, an oversized title and a carded items table. The QR code and tagline are set in Content.',
         defaults: {
             brand: {
                 primary: '#2B2D33',
@@ -169,49 +331,13 @@ const PRESETS: Array<{
             layout: { header: 'split', table: 'lined', density: 'normal' },
         },
     },
-    {
-        id: 'modern_minimal',
-        name: 'Modern Minimal',
-        description: 'Clean, modern look. Great default.',
-        defaults: {
-            brand: {
-                primary: '#0F172A',
-                accent: '#22C55E',
-                header: '#0F172A',
-                font: 'Inter',
-            },
-            layout: { header: 'split', table: 'striped', density: 'normal' },
-        },
-    },
-    {
-        id: 'classic_business',
-        name: 'Classic Business',
-        description: 'Traditional layout, lined table, corporate safe.',
-        defaults: {
-            brand: {
-                primary: '#111827',
-                accent: '#2563EB',
-                header: '#1E3A8A',
-                font: 'Arial',
-            },
-            layout: { header: 'left', table: 'lined', density: 'normal' },
-        },
-    },
-    {
-        id: 'bold_header',
-        name: 'Bold Header',
-        description: 'Strong title + airy spacing for premium brands.',
-        defaults: {
-            brand: {
-                primary: '#111827',
-                accent: '#F97316',
-                header: '#7C2D12',
-                font: 'Inter',
-            },
-            layout: { header: 'center', table: 'clean', density: 'airy' },
-        },
-    },
 ];
+
+/**
+ * The width the preview sheet takes on screen: 760px, drawn at 80% from the
+ * lg breakpoint up. The heading above it shares the class so both line up.
+ */
+const SHEET_WIDTH = 'mx-auto w-full max-w-[760px] lg:max-w-[608px]';
 
 const DEFAULT_SETTINGS: TemplateSettings = {
     preset: 'wave_premium',
@@ -240,6 +366,7 @@ const DEFAULT_SETTINGS: TemplateSettings = {
         branch: '',
         swift_code: '',
     },
+    columns: defaultColumns('wave_premium'),
 };
 
 /** Labels and limits match App\Support\BankDetails and the controller's rules. */
@@ -263,15 +390,11 @@ function bankLines(bank: TemplateSettings['bank']) {
     })).filter((line) => line.value !== '');
 }
 
-// sample preview data (bank details come from the template itself)
+/**
+ * Sample counterparty and line items for the preview sheet. The company is the
+ * real one, passed in from the page, and bank details come from the template.
+ */
 const SAMPLE = {
-    company: {
-        name: 'Nilo Labs Ltd',
-        address: 'Lusaka, Zambia',
-        phone: '+260 97X XXX XXX',
-        email: 'billing@nilo.ai',
-        tpin: 'TPIN: 1234567890',
-    },
     client: {
         name: 'Resonant Technologies',
         email: 'accounts@resonant.tech',
@@ -300,11 +423,13 @@ export default function InvoiceTemplateBuilder({
     template,
     module,
     presets,
+    company,
 }: {
     mode: Mode;
     template: TemplatePayload | null;
     module: TemplateModule;
     presets: PresetOption[];
+    company: PreviewCompany;
 }) {
     const page = usePage<BuilderPageProps>();
     const singularLabel = module.singularTitle.toLowerCase();
@@ -314,9 +439,7 @@ export default function InvoiceTemplateBuilder({
     const documentNumberValue =
         module.type === 'quotation' ? 'QUO-000123' : 'INV-000123';
     const sampleLabel =
-        module.type === 'quotation'
-            ? 'A4 preview (sample quotation)'
-            : 'A4 preview (sample invoice)';
+        module.type === 'quotation' ? 'Sample quotation' : 'Sample invoice';
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Settings', href: '/settings/profile' },
@@ -353,15 +476,16 @@ export default function InvoiceTemplateBuilder({
         if (!s) return DEFAULT_SETTINGS;
 
         const brand = { ...DEFAULT_SETTINGS.brand, ...(s.brand ?? {}) };
+        const preset = presets.some((option) => option.id === s.preset)
+            ? s.preset
+            : DEFAULT_SETTINGS.preset;
 
         return {
             ...DEFAULT_SETTINGS,
             ...s,
             // A design that went exclusive to another company since this
             // template was saved prints on the default, so edit it as that.
-            preset: presets.some((option) => option.id === s.preset)
-                ? s.preset
-                : DEFAULT_SETTINGS.preset,
+            preset,
             brand: {
                 ...brand,
                 // Templates saved before the header color existed drew the
@@ -375,6 +499,8 @@ export default function InvoiceTemplateBuilder({
             },
             content: { ...DEFAULT_SETTINGS.content, ...(s.content ?? {}) },
             bank: { ...DEFAULT_SETTINGS.bank, ...(s.bank ?? {}) },
+            // Saved before columns were configurable: the preset's own headings.
+            columns: s.columns?.length ? s.columns : defaultColumns(preset),
         };
     }, [template, presets]);
 
@@ -391,6 +517,52 @@ export default function InvoiceTemplateBuilder({
     });
 
     const settings = form.data.settings;
+
+    /** Phones keep the form; from the tablet breakpoint up the sheet is the form. */
+    const sheetEditable = !useIsMobile();
+
+    /** The callout for a section, worded for this module and the preset in play. */
+    const stepCallout = (
+        key: BuilderStep,
+        preset: TemplateSettings['preset'],
+    ): Omit<GuideCallout, 'pulse'> => {
+        const entry = STEP_GUIDE[key];
+        const body = entry.body(singularLabel, preset);
+
+        return {
+            eyebrow: 'What this changes',
+            title: entry.title,
+            body:
+                sheetEditable && entry.sheetHint
+                    ? `${body} ${entry.sheetHint}`
+                    : body,
+            regions: entry.regions(preset),
+        };
+    };
+
+    const [guide, setGuide] = React.useState<GuideCallout>(() => ({
+        ...stepCallout('preset', initialSettings.preset),
+        pulse: 0,
+    }));
+    const userId = page.props.auth.user.id;
+    const [guideOpen, setGuideOpen] = React.useState(
+        () => !hasSeenGuide(userId),
+    );
+    const previewRef = React.useRef<HTMLDivElement>(null);
+
+    React.useEffect(() => {
+        markGuideSeen(userId);
+    }, [userId]);
+
+    /** Replaces the callout and replays the highlight; stays closed if dismissed. */
+    const showGuide = (next: Omit<GuideCallout, 'pulse'>) => {
+        setGuide((current) => ({ ...next, pulse: current.pulse + 1 }));
+    };
+
+    const selectStep = (key: BuilderStep) => {
+        setStep(key);
+        showGuide(stepCallout(key, settings.preset));
+    };
 
     /** The server reports template-level failures under a key the form itself doesn't own. */
     const templateError = (form.errors as Record<string, string | undefined>)
@@ -423,9 +595,32 @@ export default function InvoiceTemplateBuilder({
             },
             content: { ...DEFAULT_SETTINGS.content, ...settings.content },
             bank: { ...DEFAULT_SETTINGS.bank, ...settings.bank },
+            // Columns nobody has touched follow the design; edited ones stay.
+            columns: sameColumns(
+                settings.columns,
+                defaultColumns(settings.preset),
+            )
+                ? defaultColumns(presetId)
+                : settings.columns,
         };
 
         form.setData('settings', next);
+
+        if (preset) {
+            showGuide({
+                eyebrow: 'Preset',
+                title: preset.name,
+                body: `${preset.explain} Style, Layout and Content fine-tune it from here.`,
+                regions: ['sheet'],
+            });
+
+            if (window.matchMedia('(max-width: 1023px)').matches) {
+                previewRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                });
+            }
+        }
     };
 
     const setBrand = <K extends keyof TemplateSettings['brand']>(
@@ -475,6 +670,18 @@ export default function InvoiceTemplateBuilder({
         });
     };
 
+    const setColumns = (columns: ItemColumn[]) => {
+        form.setData('settings', { ...settings, columns });
+    };
+
+    const sheetEdits: SheetEdits = {
+        setVisibility,
+        setBank,
+        setTagline: (v) => setContent('tagline', v),
+        setTerms: (v) => form.setData('terms_html', v),
+        setFooter: (v) => form.setData('footer_html', v),
+    };
+
     const order: BuilderStep[] = [
         'preset',
         'style',
@@ -495,22 +702,29 @@ export default function InvoiceTemplateBuilder({
             toast.error('Pick primary and accent colors.');
             return false;
         }
+        if (
+            s === 'layout' &&
+            settings.columns.some((c) => c.label.trim() === '')
+        ) {
+            toast.error('Give every table column a heading.');
+            return false;
+        }
         return true;
     };
 
     const goNext = () => {
         if (!validateStep(step)) return;
-        setStep(order[Math.min(order.indexOf(step) + 1, order.length - 1)]);
+        selectStep(order[Math.min(order.indexOf(step) + 1, order.length - 1)]);
     };
 
     const goBack = () => {
-        setStep(order[Math.max(order.indexOf(step) - 1, 0)]);
+        selectStep(order[Math.max(order.indexOf(step) - 1, 0)]);
     };
 
     const save = () => {
         if (!form.data.name.trim()) {
             toast.error('Template name is required.');
-            setStep('preset');
+            selectStep('preset');
             return;
         }
 
@@ -573,47 +787,17 @@ export default function InvoiceTemplateBuilder({
                 transition={{ duration: 0.25, ease: 'easeOut' }}
                 className="space-y-6"
             >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="rounded-full">
-                            {mode === 'create' ? 'Create' : 'Edit'}
-                        </Badge>
-                    </div>
+                <BuilderNav steps={STEPS} active={step} onSelect={selectStep} />
 
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            className="gap-2 rounded-xl"
-                            onClick={() => router.visit(module.basePath)}
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            Back
-                        </Button>
-
-                        <Button
-                            className="gap-2 rounded-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
-                            onClick={save}
-                            disabled={form.processing}
-                        >
-                            {form.processing ? (
-                                <NiloSpinner size={16} />
-                            ) : (
-                                <Save className="h-4 w-4" />
-                            )}
-                            {mode === 'create'
-                                ? 'Save template'
-                                : 'Update template'}
-                        </Button>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                    {/* Left: Controls */}
-                    <Panel className="flex flex-col lg:col-span-5">
-                        <Stepper step={step} onStep={setStep} />
-
-                        <Separator className="my-4" />
-
+                {/*
+                 * Desktop: the controls card spans both rows, so it starts level
+                 * with the preview heading, and the heading is held to the sheet's
+                 * on-screen width so its ends line up with the sheet's edges.
+                 * Stacked: controls first, then preview.
+                 */}
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    {/* Controls: right of the preview on desktop, first when stacked */}
+                    <Panel className="order-first flex flex-col lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1">
                         <div className="flex-1">
                             <AnimatePresence mode="wait">
                                 {step === 'preset' && (
@@ -740,7 +924,7 @@ export default function InvoiceTemplateBuilder({
                                     >
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="space-y-2">
-                                                <Label>Primary color</Label>
+                                                <Label>Primary</Label>
                                                 <Input
                                                     type="color"
                                                     value={
@@ -756,7 +940,7 @@ export default function InvoiceTemplateBuilder({
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label>Accent color</Label>
+                                                <Label>Accent</Label>
                                                 <Input
                                                     type="color"
                                                     value={
@@ -774,7 +958,7 @@ export default function InvoiceTemplateBuilder({
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label>Header color</Label>
+                                            <Label>Header</Label>
                                             <Input
                                                 type="color"
                                                 value={settings.brand.header}
@@ -918,7 +1102,16 @@ export default function InvoiceTemplateBuilder({
 
                                         <Separator />
 
-                                        <div className="space-y-3">
+                                        <ColumnEditor
+                                            columns={settings.columns}
+                                            onChange={setColumns}
+                                        />
+
+                                        <Separator />
+
+                                        <SheetEditHint className="hidden md:flex" />
+
+                                        <div className="space-y-3 md:hidden">
                                             <div className="text-sm font-semibold">
                                                 Visibility (layout)
                                             </div>
@@ -975,8 +1168,10 @@ export default function InvoiceTemplateBuilder({
                                         transition={{ duration: 0.2 }}
                                         className="space-y-4"
                                     >
-                                        {/* Content toggles moved here */}
-                                        <div className="space-y-3">
+                                        <SheetEditHint className="hidden md:flex" />
+
+                                        {/* On tablet and up these are edited on the sheet itself */}
+                                        <div className="space-y-3 md:hidden">
                                             <div className="text-sm font-semibold">
                                                 Content blocks
                                             </div>
@@ -1037,7 +1232,7 @@ export default function InvoiceTemplateBuilder({
 
                                         {settings.visibility
                                             .show_bank_details && (
-                                            <>
+                                            <div className="space-y-4 md:hidden">
                                                 <Separator />
 
                                                 <div className="space-y-3">
@@ -1094,7 +1289,7 @@ export default function InvoiceTemplateBuilder({
                                                         ),
                                                     )}
                                                 </div>
-                                            </>
+                                            </div>
                                         )}
 
                                         {settings.preset === 'meridian' && (
@@ -1168,7 +1363,7 @@ export default function InvoiceTemplateBuilder({
                                                         )}
                                                     </div>
 
-                                                    <div className="space-y-2">
+                                                    <div className="space-y-2 md:hidden">
                                                         <Label>Tagline</Label>
                                                         <Input
                                                             value={
@@ -1189,9 +1384,9 @@ export default function InvoiceTemplateBuilder({
                                             </>
                                         )}
 
-                                        <Separator />
+                                        <Separator className="md:hidden" />
 
-                                        <div className="space-y-2">
+                                        <div className="space-y-2 md:hidden">
                                             <Label>Default terms</Label>
                                             <Textarea
                                                 value={form.data.terms_html}
@@ -1205,7 +1400,7 @@ export default function InvoiceTemplateBuilder({
                                             />
                                         </div>
 
-                                        <div className="space-y-2">
+                                        <div className="space-y-2 md:hidden">
                                             <Label>Footer text</Label>
                                             <Textarea
                                                 value={form.data.footer_html}
@@ -1268,6 +1463,16 @@ export default function InvoiceTemplateBuilder({
                                                 </div>
                                                 <div>
                                                     <span className="font-medium text-foreground">
+                                                        Columns:
+                                                    </span>{' '}
+                                                    {visibleColumns(
+                                                        settings.columns,
+                                                    )
+                                                        .map((c) => c.label)
+                                                        .join(' · ')}
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-foreground">
                                                         Default:
                                                     </span>{' '}
                                                     {form.data.is_default
@@ -1322,7 +1527,7 @@ export default function InvoiceTemplateBuilder({
                                 Back
                             </Button>
 
-                            {step !== 'review' ? (
+                            {step !== 'review' && (
                                 <Button
                                     type="button"
                                     onClick={goNext}
@@ -1331,95 +1536,127 @@ export default function InvoiceTemplateBuilder({
                                 >
                                     Next
                                 </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    onClick={save}
-                                    disabled={form.processing}
-                                    className="gap-2 rounded-xl"
-                                >
-                                    {form.processing && (
-                                        <NiloSpinner size={16} />
-                                    )}
-                                    Save
-                                </Button>
                             )}
+                        </div>
+
+                        <Separator className="my-4" />
+
+                        <div className="flex flex-col gap-2">
+                            <Button
+                                type="button"
+                                className="w-full gap-2 rounded-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                                onClick={save}
+                                disabled={form.processing}
+                            >
+                                {form.processing ? (
+                                    <NiloSpinner size={16} />
+                                ) : (
+                                    <Save className="h-4 w-4" />
+                                )}
+                                {mode === 'create'
+                                    ? 'Save template'
+                                    : 'Update template'}
+                            </Button>
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full gap-2 rounded-xl"
+                                onClick={() => router.visit(module.basePath)}
+                            >
+                                <ArrowLeft className="h-4 w-4" />
+                                Back
+                            </Button>
                         </div>
                     </Panel>
 
-                    {/* Right: Live Preview */}
-                    <Panel className="flex flex-col lg:col-span-7">
-                        <div className="mb-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Eye className="h-5 w-5 opacity-80" />
-                                <div className="text-sm font-semibold">
-                                    Live preview
-                                </div>
+                    {/* Live preview: left on desktop. No card behind it, so the sheet sits on the backdrop. */}
+                    <div
+                        className={cn(
+                            SHEET_WIDTH,
+                            'flex flex-wrap items-center justify-between gap-2 lg:col-start-1 lg:row-start-1',
+                        )}
+                    >
+                        <div className="flex items-center gap-2 text-white">
+                            <Eye className="h-5 w-5 opacity-80" />
+                            <div className="text-sm font-semibold">
+                                Live preview
                             </div>
-                            <div className="text-xs text-muted-foreground">
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="hidden text-xs text-white/70 sm:block">
                                 {sampleLabel}
                             </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="gap-1.5 rounded-lg"
+                                onClick={() => setGuideOpen(true)}
+                            >
+                                <Hand className="h-4 w-4" />
+                                What does this change?
+                            </Button>
                         </div>
+                    </div>
 
-                        <div className="flex-1">
-                            {settings.preset === 'meridian' ? (
-                                <A4PreviewMeridian
-                                    documentNumberLabel={documentNumberLabel}
-                                    documentNumberValue={documentNumberValue}
-                                    documentTitle={documentTitle}
-                                    documentType={module.type}
-                                    settings={settings}
-                                    terms={form.data.terms_html}
-                                    footer={form.data.footer_html}
-                                />
-                            ) : (
-                                <A4PreviewPremium
-                                    documentNumberLabel={documentNumberLabel}
-                                    documentNumberValue={documentNumberValue}
-                                    documentTitle={documentTitle}
-                                    documentType={module.type}
-                                    settings={settings}
-                                    terms={form.data.terms_html}
-                                    footer={form.data.footer_html}
-                                />
-                            )}
-                        </div>
-                    </Panel>
+                    <div
+                        ref={previewRef}
+                        className={cn(
+                            SHEET_WIDTH,
+                            'relative lg:col-start-1 lg:row-start-2',
+                        )}
+                    >
+                        {/* The sheet renders smaller than life on desktop; the guide measures on-screen boxes, so it follows. */}
+                        <SheetEditable.Provider value={sheetEditable}>
+                            <div className="lg:[zoom:0.8]">
+                                {settings.preset === 'meridian' ? (
+                                    <A4PreviewMeridian
+                                        documentNumberLabel={
+                                            documentNumberLabel
+                                        }
+                                        documentNumberValue={
+                                            documentNumberValue
+                                        }
+                                        documentTitle={documentTitle}
+                                        documentType={module.type}
+                                        settings={settings}
+                                        company={company}
+                                        terms={form.data.terms_html}
+                                        footer={form.data.footer_html}
+                                        edits={sheetEdits}
+                                    />
+                                ) : (
+                                    <A4PreviewPremium
+                                        documentNumberLabel={
+                                            documentNumberLabel
+                                        }
+                                        documentNumberValue={
+                                            documentNumberValue
+                                        }
+                                        documentTitle={documentTitle}
+                                        documentType={module.type}
+                                        settings={settings}
+                                        company={company}
+                                        terms={form.data.terms_html}
+                                        footer={form.data.footer_html}
+                                        edits={sheetEdits}
+                                    />
+                                )}
+                            </div>
+                        </SheetEditable.Provider>
+
+                        <PreviewGuide
+                            containerRef={previewRef}
+                            callout={guide}
+                            open={guideOpen}
+                            onDismiss={() => setGuideOpen(false)}
+                            measureKey={`${JSON.stringify(settings)}|${form.data.terms_html}|${form.data.footer_html}`}
+                        />
+                    </div>
                 </div>
             </motion.div>
         </AppLayout>
-    );
-}
-
-function Stepper({
-    step,
-    onStep,
-}: {
-    step: BuilderStep;
-    onStep: (k: BuilderStep) => void;
-}) {
-    return (
-        <div className="flex flex-wrap gap-2">
-            {STEPS.map((s) => {
-                const active = s.key === step;
-                const Icon = s.icon;
-                return (
-                    <button
-                        type="button"
-                        key={s.key}
-                        onClick={() => onStep(s.key)}
-                        className={cn(
-                            'flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition',
-                            'hover:bg-muted/30',
-                            active && 'bg-muted/50',
-                        )}
-                    >
-                        <Icon className="h-4 w-4 opacity-80" />
-                        {s.title}
-                    </button>
-                );
-            })}
-        </div>
     );
 }
 
@@ -1441,6 +1678,58 @@ function ToggleRow({
 }
 
 /**
+ * The bank lines on a preview sheet. While the sheet is editable every field
+ * shows as "Label: value" with the value typed in place, blanks included, so
+ * the user can see what is missing. Otherwise only filled fields print,
+ * matching App\Support\BankDetails.
+ */
+function SheetBankLines({
+    bank,
+    onChange,
+    empty = null,
+}: {
+    bank: TemplateSettings['bank'];
+    onChange: SheetEdits['setBank'];
+    /** What to print when no field is filled in. */
+    empty?: React.ReactNode;
+}) {
+    const editable = useSheetEditable();
+
+    if (!editable) {
+        const lines = bankLines(bank);
+
+        return lines.length > 0 ? (
+            <>
+                {lines.map((line) => (
+                    <div key={line.label}>
+                        {line.label}: {line.value}
+                    </div>
+                ))}
+            </>
+        ) : (
+            <>{empty}</>
+        );
+    }
+
+    return (
+        <div className="space-y-0.5">
+            {BANK_FIELDS.map((field) => (
+                <div key={field.key} className="flex items-baseline gap-1">
+                    <span className="shrink-0">{field.label}:</span>
+                    <SheetText
+                        value={bank[field.key]}
+                        onChange={(v) => onChange(field.key, v)}
+                        label={field.label}
+                        placeholder="Add"
+                        maxLength={field.maxLength}
+                    />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/**
  * Premium A4 preview inspired by the reference image:
  * - Dark hero header band
  * - Wave separator
@@ -1455,16 +1744,20 @@ function A4PreviewPremium({
     documentTitle,
     documentType,
     settings,
+    company,
     terms,
     footer,
+    edits,
 }: {
     documentNumberLabel: string;
     documentNumberValue: string;
     documentTitle: string;
     documentType: 'invoice' | 'quotation';
     settings: TemplateSettings;
+    company: PreviewCompany;
     terms: string;
     footer: string;
+    edits: SheetEdits;
 }) {
     const accent = settings.brand.accent;
     const primary = settings.brand.primary;
@@ -1476,7 +1769,7 @@ function A4PreviewPremium({
         Arial: 'Arial, Helvetica, ui-sans-serif, system-ui, sans-serif',
     };
     const fontFamily = fontMap[settings.brand.font] ?? fontMap.Inter;
-    const bank = bankLines(settings.bank);
+    const editable = useSheetEditable();
 
     const items = SAMPLE.document.items.map((it) => ({
         ...it,
@@ -1499,17 +1792,20 @@ function A4PreviewPremium({
 
     const table = settings.layout.table;
     const header = settings.layout.header;
+    const columns = visibleColumns(settings.columns);
     const isCenter = header === 'center';
     const isStacked = header === 'center' || header === 'left';
 
     return (
         <div className="flex justify-center">
             <div
+                data-region="sheet"
                 className="relative w-full max-w-[760px] overflow-hidden rounded-2xl bg-white shadow-xl"
                 style={{ fontFamily }}
             >
                 {/* ===== HERO HEADER ===== */}
                 <div
+                    data-region="header"
                     className={cn(
                         'relative text-white',
                         isCenter ? 'text-center' : 'text-left',
@@ -1531,17 +1827,33 @@ function A4PreviewPremium({
                                     isCenter && 'justify-center',
                                 )}
                             >
-                                {settings.visibility.show_logo && (
-                                    <div
-                                        className="grid h-12 w-12 place-items-center rounded-xl text-[11px] font-bold"
-                                        style={{
-                                            backgroundColor: accent,
-                                            color: primary,
-                                        }}
-                                    >
-                                        LOGO
-                                    </div>
-                                )}
+                                <SheetToggle
+                                    shown={settings.visibility.show_logo}
+                                    onToggle={(v) =>
+                                        edits.setVisibility('show_logo', v)
+                                    }
+                                    label="logo"
+                                    inline
+                                    className="shrink-0"
+                                >
+                                    {company.logo_url ? (
+                                        <img
+                                            src={company.logo_url}
+                                            alt="Logo"
+                                            className="h-12 w-12 rounded-xl object-contain"
+                                        />
+                                    ) : (
+                                        <div
+                                            className="grid h-12 w-12 place-items-center rounded-xl text-[11px] font-bold"
+                                            style={{
+                                                backgroundColor: accent,
+                                                color: primary,
+                                            }}
+                                        >
+                                            LOGO
+                                        </div>
+                                    )}
+                                </SheetToggle>
                                 <div
                                     className={cn(
                                         'min-w-0',
@@ -1549,18 +1861,23 @@ function A4PreviewPremium({
                                     )}
                                 >
                                     <div className="text-lg leading-tight font-semibold">
-                                        {SAMPLE.company.name}
+                                        {company.name}
                                     </div>
-                                    <div className="mt-1 text-xs opacity-80">
-                                        {SAMPLE.company.address}
-                                    </div>
-                                    <div className="text-xs opacity-80">
-                                        {SAMPLE.company.phone} •{' '}
-                                        {SAMPLE.company.email}
-                                    </div>
-                                    <div className="text-xs opacity-80">
-                                        {SAMPLE.company.tpin}
-                                    </div>
+                                    {company.address && (
+                                        <div className="mt-1 text-xs opacity-80">
+                                            {company.address}
+                                        </div>
+                                    )}
+                                    {contactLine(company) !== '' && (
+                                        <div className="text-xs opacity-80">
+                                            {contactLine(company)}
+                                        </div>
+                                    )}
+                                    {company.tpin && (
+                                        <div className="text-xs opacity-80">
+                                            TPIN: {company.tpin}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -1606,7 +1923,7 @@ function A4PreviewPremium({
                 <div className={cn(pad, 'pt-8')}>
                     {/* Bill To + mini summary */}
                     <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0">
+                        <div data-region="client" className="min-w-0">
                             <div
                                 className="text-xs font-semibold uppercase"
                                 style={{ color: accent }}
@@ -1620,19 +1937,39 @@ function A4PreviewPremium({
                                 {SAMPLE.client.address}
                             </div>
 
-                            {settings.visibility.show_client_email && (
+                            <SheetToggle
+                                shown={settings.visibility.show_client_email}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_client_email', v)
+                                }
+                                label="client email"
+                                inline
+                                className="text-xs text-muted-foreground"
+                            >
                                 <div className="text-xs text-muted-foreground">
                                     {SAMPLE.client.email}
                                 </div>
-                            )}
-                            {settings.visibility.show_contact_person && (
+                            </SheetToggle>
+                            <SheetToggle
+                                shown={settings.visibility.show_contact_person}
+                                onToggle={(v) =>
+                                    edits.setVisibility(
+                                        'show_contact_person',
+                                        v,
+                                    )
+                                }
+                                label="contact person"
+                                inline
+                                className="text-xs text-muted-foreground"
+                            >
                                 <div className="text-xs text-muted-foreground">
                                     Attn: {SAMPLE.client.contact_person}
                                 </div>
-                            )}
+                            </SheetToggle>
                         </div>
 
                         <div
+                            data-region="totals"
                             className="w-full rounded-xl px-5 py-3 sm:w-[260px]"
                             style={{ backgroundColor: accent + '22' }}
                         >
@@ -1649,7 +1986,7 @@ function A4PreviewPremium({
                                 </span>
                             </div>
                             <div
-                                className="mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-bold"
+                                className="mt-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-bold"
                                 style={{
                                     backgroundColor: accent,
                                     color: primary,
@@ -1662,22 +1999,35 @@ function A4PreviewPremium({
                     </div>
 
                     {/* Items table */}
-                    <div className="overflow-hidden rounded-xl border">
+                    <div
+                        data-region="table"
+                        className="overflow-hidden rounded-xl border"
+                    >
                         <div
-                            className="grid grid-cols-12 gap-2 px-4 py-3 text-xs font-semibold uppercase"
-                            style={{ backgroundColor: accent, color: primary }}
+                            className="grid gap-2 px-4 py-3 text-xs font-semibold uppercase"
+                            style={{
+                                backgroundColor: accent,
+                                color: primary,
+                                gridTemplateColumns: previewGrid(columns),
+                            }}
                         >
-                            <div className="col-span-6">Item Description</div>
-                            <div className="col-span-2 text-right">Price</div>
-                            <div className="col-span-2 text-right">Qty</div>
-                            <div className="col-span-2 text-right">Total</div>
+                            {columns.map((c) => (
+                                <div
+                                    key={c.key}
+                                    className={cn(
+                                        isNumericColumn(c) && 'text-right',
+                                    )}
+                                >
+                                    {c.label}
+                                </div>
+                            ))}
                         </div>
 
                         {items.map((it, idx) => (
                             <div
                                 key={idx}
                                 className={cn(
-                                    'grid grid-cols-12 gap-2 px-4 py-3 text-sm',
+                                    'grid gap-2 px-4 py-3 text-sm',
                                     table === 'lined' && 'border-t',
                                     table === 'striped' &&
                                         idx % 2 === 1 &&
@@ -1685,33 +2035,55 @@ function A4PreviewPremium({
                                     table === 'clean' &&
                                         'border-t border-black/[0.04]',
                                 )}
+                                style={{
+                                    gridTemplateColumns: previewGrid(columns),
+                                }}
                             >
-                                <div className="col-span-6">
-                                    <div className="font-semibold">
-                                        {it.desc}
+                                {columns.map((c) => (
+                                    <div
+                                        key={c.key}
+                                        className={cn(
+                                            'min-w-0',
+                                            isNumericColumn(c) && 'text-right',
+                                            c.type === 'amount' &&
+                                                'font-semibold',
+                                        )}
+                                    >
+                                        {c.type === 'description' ? (
+                                            <>
+                                                <div className="font-semibold">
+                                                    {it.desc}
+                                                </div>
+                                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                                    Contrary to popular belief
+                                                    Lorem ipsum simply random.
+                                                </div>
+                                            </>
+                                        ) : (
+                                            previewCell(c, it, idx, (n) =>
+                                                n.toFixed(2),
+                                            )
+                                        )}
                                     </div>
-                                    <div className="mt-0.5 text-xs text-muted-foreground">
-                                        Contrary to popular belief Lorem ipsum
-                                        simply random.
-                                    </div>
-                                </div>
-                                <div className="col-span-2 text-right">
-                                    {it.price.toFixed(2)}
-                                </div>
-                                <div className="col-span-2 text-right">
-                                    {it.qty}
-                                </div>
-                                <div className="col-span-2 text-right font-semibold">
-                                    {it.total.toFixed(2)}
-                                </div>
+                                ))}
                             </div>
                         ))}
                     </div>
 
                     {/* Bottom blocks */}
-                    <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div
+                        data-region="blocks"
+                        className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2"
+                    >
                         <div className="space-y-4">
-                            {settings.visibility.show_notes && (
+                            <SheetToggle
+                                shown={settings.visibility.show_notes}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_notes', v)
+                                }
+                                label="payment info"
+                                className="text-muted-foreground"
+                            >
                                 <div className="rounded-xl border p-4">
                                     <div className="text-xs font-semibold text-muted-foreground uppercase">
                                         Payment Info
@@ -1722,35 +2094,57 @@ function A4PreviewPremium({
                                         We accept Cheque
                                     </div>
                                 </div>
-                            )}
+                            </SheetToggle>
 
-                            {settings.visibility.show_bank_details && (
+                            <SheetToggle
+                                shown={settings.visibility.show_bank_details}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_bank_details', v)
+                                }
+                                label="bank details"
+                                className="text-muted-foreground"
+                            >
                                 <div className="rounded-xl border p-4">
                                     <div className="text-xs font-semibold text-muted-foreground uppercase">
                                         Bank Details
                                     </div>
                                     <div className="mt-2 text-sm text-muted-foreground">
-                                        {bank.length > 0
-                                            ? bank.map((line) => (
-                                                  <div key={line.label}>
-                                                      {line.label}: {line.value}
-                                                  </div>
-                                              ))
-                                            : '—'}
+                                        <SheetBankLines
+                                            bank={settings.bank}
+                                            onChange={edits.setBank}
+                                            empty="—"
+                                        />
                                     </div>
                                 </div>
-                            )}
+                            </SheetToggle>
 
-                            {settings.visibility.show_terms && (
+                            <SheetToggle
+                                shown={settings.visibility.show_terms}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_terms', v)
+                                }
+                                label="terms"
+                                className="text-muted-foreground"
+                            >
                                 <div className="rounded-xl border p-4">
                                     <div className="text-xs font-semibold text-muted-foreground uppercase">
                                         Terms
                                     </div>
                                     <div className="mt-2 text-sm whitespace-pre-wrap text-muted-foreground">
-                                        {terms || '—'}
+                                        {editable ? (
+                                            <SheetText
+                                                value={terms}
+                                                onChange={edits.setTerms}
+                                                label="Terms"
+                                                placeholder="Add payment terms"
+                                                multiline
+                                            />
+                                        ) : (
+                                            terms || '—'
+                                        )}
                                     </div>
                                 </div>
-                            )}
+                            </SheetToggle>
                         </div>
 
                         <div className="rounded-xl border p-4">
@@ -1763,7 +2157,15 @@ function A4PreviewPremium({
                                     : SAMPLE.document.notes}
                             </div>
 
-                            {settings.visibility.show_signature && (
+                            <SheetToggle
+                                shown={settings.visibility.show_signature}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_signature', v)
+                                }
+                                label="signature"
+                                className="text-muted-foreground"
+                                ghostClassName="mt-6"
+                            >
                                 <div className="mt-6 flex items-end justify-end">
                                     <div className="text-right">
                                         <div className="text-sm font-semibold">
@@ -1777,18 +2179,76 @@ function A4PreviewPremium({
                                         </div>
                                     </div>
                                 </div>
-                            )}
+                            </SheetToggle>
                         </div>
                     </div>
 
                     {/* Footer */}
-                    <div className="mt-10 text-center text-xs text-muted-foreground">
-                        {footer || ''}
+                    <div
+                        data-region="footer"
+                        className="mt-10 text-center text-xs text-muted-foreground"
+                    >
+                        {editable ? (
+                            <SheetText
+                                value={footer}
+                                onChange={edits.setFooter}
+                                label="Footer text"
+                                placeholder="Add a footer line, e.g. your registration number"
+                                multiline
+                                className="text-center"
+                            />
+                        ) : (
+                            footer || ''
+                        )}
                     </div>
                 </div>
             </div>
         </div>
     );
+}
+
+/** Each column's share of a preview row; mirrors $columnWidths in default.blade.php. */
+const PREVIEW_COLUMN_WIDTH: Record<ItemColumn['type'], string> = {
+    description: '5fr',
+    text: '2fr',
+    quantity: '1.3fr',
+    unit_price: '2fr',
+    amount: '2fr',
+};
+
+function previewGrid(columns: ItemColumn[]): string {
+    return columns.map((c) => PREVIEW_COLUMN_WIDTH[c.type]).join(' ');
+}
+
+function isNumericColumn(column: ItemColumn): boolean {
+    return (
+        column.type === 'quantity' ||
+        column.type === 'unit_price' ||
+        column.type === 'amount'
+    );
+}
+
+/** A sample line's value in one of the template's columns (not the description). */
+function previewCell(
+    column: ItemColumn,
+    item: { qty: number; price: number; total: number },
+    index: number,
+    money: (n: number) => string,
+): React.ReactNode {
+    switch (column.type) {
+        case 'quantity':
+            return item.qty;
+        case 'unit_price':
+            return money(item.price);
+        case 'amount':
+            return money(item.total);
+        default:
+            return (
+                <span className="text-muted-foreground">
+                    {column.label} {index + 1}
+                </span>
+            );
+    }
 }
 
 /**
@@ -1847,20 +2307,25 @@ function A4PreviewMeridian({
     documentTitle,
     documentType,
     settings,
+    company,
     terms,
     footer,
+    edits,
 }: {
     documentNumberLabel: string;
     documentNumberValue: string;
     documentTitle: string;
     documentType: 'invoice' | 'quotation';
     settings: TemplateSettings;
+    company: PreviewCompany;
     terms: string;
     footer: string;
+    edits: SheetEdits;
 }) {
     const ink = settings.brand.primary;
     const accent = settings.brand.accent;
     const panel = settings.brand.header || ink;
+    const editable = useSheetEditable();
 
     const fontMap: Record<TemplateSettings['brand']['font'], string> = {
         Inter: 'Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif',
@@ -1885,7 +2350,8 @@ function A4PreviewMeridian({
         .replace(/^https?:\/\/(www\.)?/, '')
         .replace(/\/$/, '');
     const bank = bankLines(settings.bank);
-    const initials = SAMPLE.company.name
+    const columns = visibleColumns(settings.columns);
+    const initials = company.name
         .split(/\s+/)
         .slice(0, 2)
         .map((w) => w[0]?.toUpperCase())
@@ -1895,6 +2361,7 @@ function A4PreviewMeridian({
     return (
         <div className="flex justify-center">
             <div
+                data-region="sheet"
                 className="relative w-full max-w-[760px] overflow-hidden rounded-2xl bg-[#F1F3F6] px-6 pb-10 text-[11px] shadow-xl sm:px-8"
                 style={{ fontFamily: fontMap[settings.brand.font], color: ink }}
             >
@@ -1902,6 +2369,7 @@ function A4PreviewMeridian({
                     {/* Panel */}
                     <div className="w-[38%] shrink-0">
                         <div
+                            data-region="header"
                             className="relative mt-14 rounded-bl-3xl px-5 pt-16 pb-6 text-white"
                             style={{ backgroundColor: panel }}
                         >
@@ -1931,48 +2399,107 @@ function A4PreviewMeridian({
                                 {SAMPLE.document.due_date}
                             </div>
                             <div className="mb-3 h-px w-6 bg-white/60" />
-                            <div className="font-semibold">To</div>
-                            <div className="opacity-85">
-                                {SAMPLE.client.name}
-                            </div>
-                            {settings.visibility.show_contact_person && (
+                            <div data-region="client">
+                                <div className="font-semibold">To</div>
                                 <div className="opacity-85">
-                                    Attn: {SAMPLE.client.contact_person}
+                                    {SAMPLE.client.name}
                                 </div>
-                            )}
-                            <div className="opacity-85">
-                                {SAMPLE.client.address}
+                                <SheetToggle
+                                    shown={
+                                        settings.visibility.show_contact_person
+                                    }
+                                    onToggle={(v) =>
+                                        edits.setVisibility(
+                                            'show_contact_person',
+                                            v,
+                                        )
+                                    }
+                                    label="contact person"
+                                    inline
+                                >
+                                    <div className="opacity-85">
+                                        Attn: {SAMPLE.client.contact_person}
+                                    </div>
+                                </SheetToggle>
+                                <div className="opacity-85">
+                                    {SAMPLE.client.address}
+                                </div>
+                                <SheetToggle
+                                    shown={
+                                        settings.visibility.show_client_email
+                                    }
+                                    onToggle={(v) =>
+                                        edits.setVisibility(
+                                            'show_client_email',
+                                            v,
+                                        )
+                                    }
+                                    label="client email"
+                                    inline
+                                    className="mt-2"
+                                >
+                                    <div className="opacity-85">
+                                        {SAMPLE.client.email}
+                                    </div>
+                                </SheetToggle>
                             </div>
-                            {settings.visibility.show_client_email && (
-                                <div className="mt-2 opacity-85">
-                                    {SAMPLE.client.email}
-                                </div>
-                            )}
                         </div>
                     </div>
 
                     {/* Right column */}
                     <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                            {settings.visibility.show_logo && showQr && (
-                                <div
-                                    className="grid h-8 w-8 place-items-center rounded-md text-[9px] font-bold text-white"
-                                    style={{ backgroundColor: panel }}
+                            {showQr && (
+                                <SheetToggle
+                                    shown={settings.visibility.show_logo}
+                                    onToggle={(v) =>
+                                        edits.setVisibility('show_logo', v)
+                                    }
+                                    label="logo"
+                                    inline
+                                    className="shrink-0"
                                 >
-                                    LOGO
-                                </div>
+                                    {company.logo_url ? (
+                                        <img
+                                            src={company.logo_url}
+                                            alt="Logo"
+                                            className="h-8 w-8 rounded-md object-contain"
+                                        />
+                                    ) : (
+                                        <div
+                                            className="grid h-8 w-8 place-items-center rounded-md text-[9px] font-bold text-white"
+                                            style={{ backgroundColor: panel }}
+                                        >
+                                            LOGO
+                                        </div>
+                                    )}
+                                </SheetToggle>
                             )}
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="text-sm leading-tight font-bold">
-                                    {SAMPLE.company.name}
+                                    {company.name}
                                 </div>
-                                {settings.content.tagline.trim() !== '' && (
+                                {editable ? (
                                     <div
                                         className="text-[10px] font-semibold"
                                         style={{ color: accent }}
                                     >
-                                        {settings.content.tagline}
+                                        <SheetText
+                                            value={settings.content.tagline}
+                                            onChange={edits.setTagline}
+                                            label="Tagline"
+                                            placeholder="Add a tagline"
+                                        />
                                     </div>
+                                ) : (
+                                    settings.content.tagline.trim() !== '' && (
+                                        <div
+                                            className="text-[10px] font-semibold"
+                                            style={{ color: accent }}
+                                        >
+                                            {settings.content.tagline}
+                                        </div>
+                                    )
                                 )}
                             </div>
                         </div>
@@ -2013,51 +2540,84 @@ function A4PreviewMeridian({
                                 />
                             </div>
                             <div className="text-muted-foreground">
-                                {SAMPLE.company.name}
-                                <br />
-                                {SAMPLE.company.address}
-                                <br />
-                                {SAMPLE.company.tpin}
+                                {company.name}
+                                {company.address && (
+                                    <>
+                                        <br />
+                                        {company.address}
+                                    </>
+                                )}
+                                {company.tpin && (
+                                    <>
+                                        <br />
+                                        TPIN: {company.tpin}
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Items */}
-                <div className="mt-8 overflow-hidden rounded-md bg-white">
+                <div
+                    data-region="table"
+                    className="mt-8 overflow-hidden rounded-md bg-white"
+                >
                     <div
-                        className="grid grid-cols-12 gap-2 px-6 py-3 font-semibold text-white"
-                        style={{ backgroundColor: panel }}
+                        className="grid gap-2 px-6 py-3 font-semibold text-white"
+                        style={{
+                            backgroundColor: panel,
+                            gridTemplateColumns: previewGrid(columns),
+                        }}
                     >
-                        <div className="col-span-6">Item description</div>
-                        <div className="col-span-2 text-center">Qty</div>
-                        <div className="col-span-2 text-right">Unit price</div>
-                        <div className="col-span-2 text-right">Amount</div>
+                        {columns.map((c) => (
+                            <div
+                                key={c.key}
+                                className={cn(
+                                    c.type === 'quantity' && 'text-center',
+                                    (c.type === 'unit_price' ||
+                                        c.type === 'amount') &&
+                                        'text-right',
+                                )}
+                            >
+                                {c.label}
+                            </div>
+                        ))}
                     </div>
                     {items.map((it, idx) => (
                         <div
                             key={idx}
                             className={cn(
-                                'grid grid-cols-12 gap-2 px-6 py-3',
+                                'grid gap-2 px-6 py-3',
                                 table === 'lined' && idx > 0 && 'border-t',
                                 table === 'striped' &&
                                     idx % 2 === 1 &&
                                     'bg-black/[0.02]',
                             )}
+                            style={{
+                                gridTemplateColumns: previewGrid(columns),
+                            }}
                         >
-                            <div className="col-span-6">{it.desc}</div>
-                            <div className="col-span-2 text-center">
-                                {it.qty}
-                            </div>
-                            <div className="col-span-2 text-right">
-                                {money(it.price)}
-                            </div>
-                            <div className="col-span-2 text-right font-semibold">
-                                {money(it.total)}
-                            </div>
+                            {columns.map((c) => (
+                                <div
+                                    key={c.key}
+                                    className={cn(
+                                        'min-w-0',
+                                        c.type === 'quantity' && 'text-center',
+                                        (c.type === 'unit_price' ||
+                                            c.type === 'amount') &&
+                                            'text-right',
+                                        c.type === 'amount' && 'font-semibold',
+                                    )}
+                                >
+                                    {c.type === 'description'
+                                        ? it.desc
+                                        : previewCell(c, it, idx, money)}
+                                </div>
+                            ))}
                         </div>
                     ))}
-                    <div className="mx-6 border-t py-4">
+                    <div data-region="totals" className="mx-6 border-t py-4">
                         <div className="ml-auto w-1/2 space-y-1.5">
                             <div className="flex justify-between">
                                 <span className="font-semibold">Subtotal</span>
@@ -2079,37 +2639,59 @@ function A4PreviewMeridian({
                 </div>
 
                 {/* Footer blocks */}
-                <div className="mt-6 grid grid-cols-2 gap-6 px-6">
-                    <div className="text-muted-foreground">
-                        {settings.visibility.show_terms &&
-                            terms.trim() !== '' && (
-                                <>
-                                    <div className="mb-1 font-semibold text-foreground">
-                                        Terms
-                                    </div>
-                                    <div className="whitespace-pre-wrap">
-                                        {terms}
-                                    </div>
-                                </>
-                            )}
-                        {settings.visibility.show_bank_details &&
-                            bank.length > 0 && (
-                                <div className="mt-3">
-                                    <div className="mb-1 font-semibold text-foreground">
-                                        Payment details
-                                    </div>
-                                    {bank.map((line) => (
-                                        <div key={line.label}>
-                                            {line.label}: {line.value}
-                                        </div>
-                                    ))}
+                <div
+                    data-region="blocks"
+                    className="mt-6 grid grid-cols-2 gap-6 px-6"
+                >
+                    <div className="space-y-3 text-muted-foreground">
+                        {(editable || terms.trim() !== '') && (
+                            <SheetToggle
+                                shown={settings.visibility.show_terms}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_terms', v)
+                                }
+                                label="terms"
+                            >
+                                <div className="mb-1 font-semibold text-foreground">
+                                    Terms
                                 </div>
-                            )}
+                                <div className="whitespace-pre-wrap">
+                                    {editable ? (
+                                        <SheetText
+                                            value={terms}
+                                            onChange={edits.setTerms}
+                                            label="Terms"
+                                            placeholder="Add payment terms"
+                                            multiline
+                                        />
+                                    ) : (
+                                        terms
+                                    )}
+                                </div>
+                            </SheetToggle>
+                        )}
+                        {(editable || bank.length > 0) && (
+                            <SheetToggle
+                                shown={settings.visibility.show_bank_details}
+                                onToggle={(v) =>
+                                    edits.setVisibility('show_bank_details', v)
+                                }
+                                label="payment details"
+                            >
+                                <div className="mb-1 font-semibold text-foreground">
+                                    Payment details
+                                </div>
+                                <SheetBankLines
+                                    bank={settings.bank}
+                                    onChange={edits.setBank}
+                                />
+                            </SheetToggle>
+                        )}
                     </div>
                     <div className="space-y-2.5">
                         {[
-                            ['Email', SAMPLE.company.email],
-                            ['Phone', SAMPLE.company.phone],
+                            ['Email', company.email],
+                            ['Phone', company.phone],
                             ['Website', website],
                         ]
                             .filter(([, v]) => v)
@@ -2133,11 +2715,20 @@ function A4PreviewMeridian({
                     </div>
                 </div>
 
-                {settings.visibility.show_signature && (
-                    <div className="mt-8 grid grid-cols-2 gap-6 px-6 text-muted-foreground">
+                <SheetToggle
+                    shown={settings.visibility.show_signature}
+                    onToggle={(v) => edits.setVisibility('show_signature', v)}
+                    label="signature lines"
+                    className="text-muted-foreground"
+                    ghostClassName="mt-8"
+                >
+                    <div
+                        data-region="blocks"
+                        className="mt-8 grid grid-cols-2 gap-6 px-6 text-muted-foreground"
+                    >
                         <div className="border-t pt-2">
                             <div className="font-semibold text-foreground">
-                                {SAMPLE.company.name}
+                                {company.name}
                             </div>
                             Authorised signatory
                         </div>
@@ -2148,11 +2739,25 @@ function A4PreviewMeridian({
                             Name, signature &amp; date
                         </div>
                     </div>
-                )}
+                </SheetToggle>
 
-                {footer && (
-                    <div className="mt-6 text-center text-muted-foreground">
-                        {footer}
+                {(editable || footer) && (
+                    <div
+                        data-region="footer"
+                        className="mt-6 px-6 text-center text-muted-foreground"
+                    >
+                        {editable ? (
+                            <SheetText
+                                value={footer}
+                                onChange={edits.setFooter}
+                                label="Footer text"
+                                placeholder="Add a footer line, e.g. your registration number"
+                                multiline
+                                className="text-center"
+                            />
+                        ) : (
+                            footer
+                        )}
                     </div>
                 )}
 

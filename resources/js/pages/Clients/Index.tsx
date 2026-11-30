@@ -1,5 +1,6 @@
 // resources/js/Pages/Clients/Index.tsx
 import AppLayout from '@/layouts/app-layout';
+import { toast } from '@/lib/toast';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -14,7 +15,6 @@ import {
     Users,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import type { PageProps } from '../../types';
 
@@ -239,10 +239,10 @@ export default function ClientsIndex({
                             <Users className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your clients
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasClients && query.trim()
                                     ? `${visibleClients.length} of ${clients.length} shown`
                                     : `${clients.length} total`}

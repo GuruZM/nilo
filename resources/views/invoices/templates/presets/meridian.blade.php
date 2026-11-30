@@ -80,8 +80,17 @@
             'qty' => $qty,
             'price' => $price,
             'total' => (float) $get(['line_total'], $qty * $price),
+            'fields' => \App\Support\ItemColumns::cleanValues($get(['custom_fields'])) ?? [],
         ];
     })->values();
+
+    /** The template's columns, in order; see App\Support\ItemColumns. The description takes whatever width is left. */
+    $itemColumns = \App\Support\ItemColumns::printable(
+        \App\Support\ItemColumns::normalize($s['columns'] ?? null, $s['preset'] ?? null),
+        $showPrices,
+    );
+    $columnWidths = ['quantity' => '18mm', 'unit_price' => '32mm', 'amount' => '36mm', 'text' => '30mm'];
+    $columnClass = ['quantity' => 'center', 'unit_price' => 'num', 'amount' => 'num strong'];
 
     $storedSubtotal = $field('subtotal');
     $storedDiscount = $field('discount_total');
@@ -387,26 +396,35 @@
             <table class="items {{ in_array($tableStyle, ['striped', 'lined'], true) ? $tableStyle : '' }}">
                 <thead>
                     <tr>
-                        <th>Item description</th>
-                        <th class="center" style="width: 18mm;">Qty</th>
-                        @if($showPrices)
-                            <th class="num" style="width: 32mm;">Unit price</th>
-                            <th class="num" style="width: 36mm;">Amount</th>
-                        @endif
+                        @foreach($itemColumns as $column)
+                            <th class="{{ str_replace(' strong', '', $columnClass[$column['type']] ?? '') }}" @isset($columnWidths[$column['type']]) style="width: {{ $columnWidths[$column['type']] }};" @endisset>{{ $column['label'] }}</th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($rows as $row)
                         <tr>
-                            <td>{{ $row['desc'] ?: '—' }}</td>
-                            <td class="center">{{ $plain($row['qty'], fmod($row['qty'], 1.0) === 0.0 ? 0 : 2) }}</td>
-                            @if($showPrices)
-                                <td class="num">{{ $money($row['price']) }}</td>
-                                <td class="num strong">{{ $money($row['total']) }}</td>
-                            @endif
+                            @foreach($itemColumns as $column)
+                                @switch($column['type'])
+                                    @case('description')
+                                        <td>{{ $row['desc'] ?: '—' }}</td>
+                                        @break
+                                    @case('quantity')
+                                        <td class="center">{{ $plain($row['qty'], fmod($row['qty'], 1.0) === 0.0 ? 0 : 2) }}</td>
+                                        @break
+                                    @case('unit_price')
+                                        <td class="num">{{ $money($row['price']) }}</td>
+                                        @break
+                                    @case('amount')
+                                        <td class="num strong">{{ $money($row['total']) }}</td>
+                                        @break
+                                    @default
+                                        <td>{{ $row['fields'][$column['key']] ?? '' }}</td>
+                                @endswitch
+                            @endforeach
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $showPrices ? 4 : 2 }}" class="muted">No items.</td></tr>
+                        <tr><td colspan="{{ count($itemColumns) }}" class="muted">No items.</td></tr>
                     @endforelse
                 </tbody>
             </table>

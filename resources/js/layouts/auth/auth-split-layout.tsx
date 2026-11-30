@@ -40,9 +40,15 @@ export default function AuthSplitLayout({
                     <AppLogoIcon className="h-5 w-auto brightness-0 invert" />
                 </Link>
 
+                {/*
+                 * The greeting and tagline sit side by side only when the
+                 * tagline can keep a readable column; below that the row
+                 * wraps and the tagline drops under the greeting, carrying
+                 * its divider along as a left rule.
+                 */}
                 <div className="relative z-10 flex flex-1 items-center justify-start">
-                    <div className="flex items-stretch gap-6">
-                        <div className="shrink-0 self-center">
+                    <div className="flex flex-wrap items-center gap-6">
+                        <div className="shrink-0">
                             <h2 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-tight">
                                 Good{' '}
                                 <span className="animate-shimmer bg-[linear-gradient(110deg,#ffffff,45%,rgba(255,255,255,0.55),55%,#ffffff)] bg-[length:200%_100%] bg-clip-text text-transparent">
@@ -52,8 +58,7 @@ export default function AuthSplitLayout({
                             </h2>
                             <span className="mt-3 block h-1 w-12 rounded-full bg-orange-400" />
                         </div>
-                        <div className="w-px shrink-0 bg-white/15" />
-                        <p className="max-w-[16rem] self-center text-sm leading-relaxed text-brand-100/80">
+                        <p className="max-w-[16rem] min-w-[13rem] flex-1 border-l border-white/15 pl-6 text-sm leading-relaxed text-brand-100/80">
                             {tagline}
                         </p>
                     </div>
@@ -111,7 +116,7 @@ export default function AuthSplitLayout({
                     </Link>
                 </div>
 
-                <div className="relative z-10 flex flex-1 items-center justify-center px-8 py-12 sm:px-12 lg:px-16">
+                <div className="relative z-10 flex flex-1 items-center justify-center px-6 py-10 sm:px-12 sm:py-12 xl:px-16">
                     <motion.div
                         {...fadeUp(0)}
                         className="flex w-full max-w-md flex-col gap-8"

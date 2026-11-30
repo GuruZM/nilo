@@ -12,18 +12,12 @@ enum TemplatePreset: string
 {
     case WavePremium = 'wave_premium';
     case Meridian = 'meridian';
-    case ModernMinimal = 'modern_minimal';
-    case ClassicBusiness = 'classic_business';
-    case BoldHeader = 'bold_header';
 
     public function label(): string
     {
         return match ($this) {
             self::WavePremium => 'Wave Premium',
             self::Meridian => 'Meridian',
-            self::ModernMinimal => 'Modern Minimal',
-            self::ClassicBusiness => 'Classic Business',
-            self::BoldHeader => 'Bold Header',
         };
     }
 

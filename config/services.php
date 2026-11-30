@@ -111,4 +111,25 @@ return [
         'connect_timeout' => env('DPO_CONNECT_TIMEOUT', 10),
     ],
 
+    /*
+     * Redstone (redstonepgs.com), the mobile money gateway used for
+     * subscription checkout. One base URL serves test and live; the keys decide
+     * which environment a payment lands in, so "Access denied" almost always
+     * means a test key is being used against live data or the reverse.
+     *
+     * `country` and `currency` go on every payment and also pick the dialling
+     * code a local mobile money number is normalised with. `pending_minutes` is
+     * how long a prompt may wait on a phone before the sweep gives up on it.
+     */
+    'redstone' => [
+        'enabled' => env('REDSTONE_ENABLED', false),
+        'secret_key' => env('REDSTONE_SECRET_KEY'),
+        'public_key' => env('REDSTONE_PUBLIC_KEY'),
+        'base_url' => env('REDSTONE_BASE_URL', 'https://api.redstonepgs.com/'),
+        'country' => env('REDSTONE_COUNTRY', 'ZM'),
+        'currency' => env('REDSTONE_CURRENCY', 'ZMW'),
+        'pending_minutes' => env('REDSTONE_PENDING_MINUTES', 10),
+        'timeout' => env('REDSTONE_TIMEOUT', 15),
+    ],
+
 ];

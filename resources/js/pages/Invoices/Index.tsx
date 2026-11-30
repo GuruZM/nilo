@@ -305,10 +305,10 @@ export default function InvoicesIndex({
                             <FileText className="h-4 w-4" />
                         </span>
                         <div>
-                            <div className="text-sm font-semibold">
+                            <div className="text-sm font-semibold text-white">
                                 Your invoices
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-white/70">
                                 {hasInvoices && isFiltered
                                     ? `${rangeLabel} of ${visibleInvoices.length} matching • ${invoices.length} total`
                                     : `${rangeLabel} of ${invoices.length} total`}

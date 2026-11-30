@@ -6,7 +6,7 @@ import { usePage } from '@inertiajs/react';
 interface AppShellProps {
     children: React.ReactNode;
     variant?: 'header' | 'sidebar';
-    /** Drops the centred 4/5 column so the shell spans the viewport. */
+    /** Drops the centred 9/10 column so the shell spans the viewport. */
     fullWidth?: boolean;
 }
 
@@ -24,11 +24,15 @@ export function AppShell({
     }
 
     return (
-        <div className="min-h-svh w-full bg-canvas">
+        // The brand backdrop sits behind every card-based page so panels read as raised.
+        <div className="min-h-svh w-full bg-[#132748] bg-[linear-gradient(rgb(4_12_28/0.5),rgb(4_12_28/0.5)),url(/images/app-backdrop.webp)] bg-cover bg-fixed bg-center">
             <SidebarProvider
                 defaultOpen={isOpen}
                 style={{ '--sidebar-width': '17rem' } as React.CSSProperties}
-                className={cn('bg-canvas', !fullWidth && 'md:mx-auto md:w-4/5')}
+                className={cn(
+                    'bg-transparent',
+                    !fullWidth && 'md:mx-auto md:w-9/10',
+                )}
             >
                 {children}
             </SidebarProvider>

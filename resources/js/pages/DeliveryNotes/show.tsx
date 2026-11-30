@@ -1,3 +1,4 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -10,7 +11,6 @@ import {
     Truck,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import {
     FormField,
@@ -233,9 +233,7 @@ export default function DeliveryNoteShow({
                 {/* Header */}
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex min-w-0 items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                            Status
-                        </span>
+                        <span className="text-sm text-white/70">Status</span>
                         <StatusPill status={deliveryNote.status} />
                     </div>
 

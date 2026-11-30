@@ -44,6 +44,7 @@ class CreateInvoiceFromQuotation
                 'quantity' => (float) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
                 'discount' => (float) $item->discount,
+                'custom_fields' => $item->custom_fields,
             ])->all(),
             (float) ($quotation->quotation_discount ?? 0),
             (float) ($quotation->tax_percent ?? 0),

@@ -13,6 +13,7 @@ use App\Services\Documents\CreateInvoiceFromQuotation;
 use App\Services\Documents\CreateQuotation;
 use App\Services\Documents\SendInvoiceToClient;
 use App\Services\Documents\SendQuotationToClient;
+use App\Services\InvoiceDocumentRenderer;
 use App\Services\QuotationDocumentRenderer;
 use App\Services\SubscriptionLimitService;
 use App\Support\DocumentRules;
@@ -36,6 +37,7 @@ class QuotationController extends Controller
         private CreateInvoiceFromQuotation $invoicer,
         private SendInvoiceToClient $sender,
         private SendQuotationToClient $quotationSender,
+        private InvoiceDocumentRenderer $templateSettings,
     ) {}
 
     private function resolveCompanyId(Request $request): ?int
@@ -225,12 +227,7 @@ class QuotationController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'contact_person']);
 
-        $templates = InvoiceTemplate::query()
-            ->where('company_id', $companyId)
-            ->where('type', 'quotation')
-            ->orderByDesc('is_default')
-            ->orderBy('name')
-            ->get(['id', 'name', 'is_default']);
+        $templates = $this->templateSettings->pickerTemplates($companyId, 'quotation');
 
         return Inertia::render('Quotations/Create', [
             'clients' => $clients,
@@ -353,12 +350,7 @@ class QuotationController extends Controller
             'quotation_discount' => ['nullable', 'numeric', 'min:0'],
             'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'send_to_client' => ['nullable', 'boolean'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.description' => ['required', 'string', 'max:255'],
-            'items.*.unit' => ['nullable', 'string', 'max:50'],
-            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
-            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            ...DocumentRules::items(),
         ]);
 
         $clientOk = Client::query()
@@ -423,6 +415,11 @@ class QuotationController extends Controller
         ]);
 
         return Inertia::render('Quotations/show', [
+            /** The template's item columns, so the page lists the lines the way the sheet prints them. */
+            'itemColumns' => $this->documents->normalizedSettings(
+                $this->documents->resolveTemplate($companyId, (int) ($quotation->quotation_template_id ?? 0) ?: null)
+            )['columns'],
+
             /** Only true on the redirect straight after creating it. */
             'justCreated' => (bool) $request->session()->get('quotation_created', false),
 

@@ -1,3 +1,4 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -13,7 +14,6 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import ContactDialog, {
     NEW_CONTACT_VALUE,

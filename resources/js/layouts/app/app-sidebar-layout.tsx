@@ -19,7 +19,7 @@ export default function AppSidebarLayout({
             <AppSidebar fullWidth={fullWidth} />
             <AppContent
                 variant="sidebar"
-                className="overflow-x-hidden bg-canvas md:m-2 md:min-h-[calc(100svh-(--spacing(4)))] md:rounded-xl"
+                className="overflow-x-hidden bg-transparent md:m-2 md:min-h-[calc(100svh-(--spacing(4)))] md:rounded-xl"
             >
                 <AppSidebarHeader
                     breadcrumbs={breadcrumbs}

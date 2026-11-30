@@ -1,4 +1,5 @@
 import AppLayout from '@/layouts/app-layout';
+import { toast } from '@/lib/toast';
 import { Head, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import {
@@ -12,7 +13,6 @@ import {
     UserPlus,
 } from 'lucide-react';
 import React from 'react';
-import { toast } from 'sonner';
 
 import {
     Chip,

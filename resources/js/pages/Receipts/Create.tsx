@@ -1,7 +1,7 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { HandCoins, Plus, Receipt, UserPlus } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import ContactDialog, {
     NewContactButton,

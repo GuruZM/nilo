@@ -1,4 +1,4 @@
-import { NavMain } from '@/components/nav-main';
+import { NavAccordionProvider, NavMain } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
@@ -24,6 +24,7 @@ import {
     FileSignature,
     FileText,
     Files,
+    IdCard,
     LayoutGrid,
     LayoutTemplate,
     MessageSquare,
@@ -114,6 +115,11 @@ const mainNavItems: NavItem[] = [
         title: 'Suppliers',
         href: '/suppliers',
         icon: Factory,
+    },
+    {
+        title: 'Business Cards',
+        href: '/business-cards',
+        icon: IdCard,
     },
 ];
 
@@ -252,8 +258,8 @@ export function AppSidebar({ fullWidth = false }: { fullWidth?: boolean }) {
                 // pt-4 (vs the variant's default p-2) lines the panel's top edge
                 // up with the floating top bar, which sits at m-2 + mt-2.
                 'md:h-fit md:pt-4',
-                // 10% is the left gutter the shell's centred 4/5 column leaves.
-                !fullWidth && 'md:left-[10%]',
+                // 5% is the left gutter the shell's centred 9/10 column leaves.
+                !fullWidth && 'md:left-[5%]',
                 // The rail itself is only a column: each block below carries its
                 // own panel so they read as detached cards, not one sidebar.
                 '[&>[data-sidebar=sidebar]]:gap-3 [&>[data-sidebar=sidebar]]:border-none',
@@ -272,17 +278,21 @@ export function AppSidebar({ fullWidth = false }: { fullWidth?: boolean }) {
                 </SidebarHeader>
 
                 <SidebarContent className="gap-0 pb-4">
-                    {!inAdminMode && (
-                        <>
-                            <NavMain items={mainNavItems} label="Menu" />
-                            {/* No group label: the row is its own heading. */}
-                            <NavMain items={settingsNavItems} />
-                        </>
-                    )}
-                    {isAdmin && <NavMain items={adminNavItems} label="Admin" />}
-                    {inAdminMode && canReturnToApp && (
-                        <NavMain items={backToAppNavItems} label="App" />
-                    )}
+                    <NavAccordionProvider>
+                        {!inAdminMode && (
+                            <>
+                                <NavMain items={mainNavItems} label="Menu" />
+                                {/* No group label: the row is its own heading. */}
+                                <NavMain items={settingsNavItems} />
+                            </>
+                        )}
+                        {isAdmin && (
+                            <NavMain items={adminNavItems} label="Admin" />
+                        )}
+                        {inAdminMode && canReturnToApp && (
+                            <NavMain items={backToAppNavItems} label="App" />
+                        )}
+                    </NavAccordionProvider>
                 </SidebarContent>
             </div>
 

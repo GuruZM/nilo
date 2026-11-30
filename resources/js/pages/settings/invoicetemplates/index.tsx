@@ -1,8 +1,8 @@
+import { toast } from '@/lib/toast';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, LayoutTemplate, Plus, Star } from 'lucide-react';
 import * as React from 'react';
-import { toast } from 'sonner';
 
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types/index.d';

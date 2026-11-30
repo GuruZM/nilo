@@ -21,6 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // Redstone posts its webhook with no session, so it can carry no CSRF
+        // token. Tests skip CSRF and would never catch this; without it every
+        // real webhook is answered with a 419.
+        $middleware->validateCsrfTokens(except: ['webhooks/redstone']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,

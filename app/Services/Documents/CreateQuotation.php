@@ -7,6 +7,7 @@ use App\Models\Quotation;
 use App\Models\User;
 use App\Support\DocumentNumber;
 use App\Support\DocumentTotals;
+use App\Support\ItemColumns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,7 +55,13 @@ class CreateQuotation
                 'terms' => $data['terms'] ?? null,
             ]);
 
-            $quotation->items()->createMany($totals['items']);
+            $quotation->items()->createMany(array_map(
+                fn (array $row): array => [
+                    ...$row,
+                    'custom_fields' => ItemColumns::cleanValues($row['custom_fields'] ?? null),
+                ],
+                $totals['items'],
+            ));
 
             return $quotation;
         });

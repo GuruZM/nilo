@@ -60,6 +60,8 @@ export interface SharedData {
         success?: string;
         error?: string;
         info?: string;
+        /** A short headline for the message, shown as the toast's title. */
+        title?: string;
     };
     [key: string]: unknown;
 }

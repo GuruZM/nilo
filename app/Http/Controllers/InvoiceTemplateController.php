@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TemplatePreset;
+use App\Models\Company;
 use App\Models\InvoiceTemplate;
 use App\Models\ProprietaryPreset;
 use App\Services\SubscriptionLimitService;
 use App\Support\BankDetails;
+use App\Support\ItemColumns;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -143,6 +145,7 @@ class InvoiceTemplateController extends Controller
             ]),
             'module' => $this->templateModule($templateType),
             'presets' => $this->presetOptions($companyId),
+            'company' => $this->previewCompany($companyId),
         ]);
     }
 
@@ -326,6 +329,7 @@ class InvoiceTemplateController extends Controller
             'settings.bank.account_number' => ['nullable', 'string', 'max:60'],
             'settings.bank.branch' => ['nullable', 'string', 'max:120'],
             'settings.bank.swift_code' => ['nullable', 'string', 'max:20'],
+            ...ItemColumns::templateRules(),
             'terms_html' => ['nullable', 'string'],
             'footer_html' => ['nullable', 'string'],
         ], [
@@ -333,6 +337,7 @@ class InvoiceTemplateController extends Controller
             'settings.preset.not_in' => 'That design is exclusive to another company.',
             'settings.bank.*.string' => 'Bank details must be plain text.',
             'settings.bank.*.max' => 'Keep each bank detail under :max characters.',
+            ...ItemColumns::templateMessages(),
         ]);
 
         /**
@@ -377,6 +382,18 @@ class InvoiceTemplateController extends Controller
             'tagline' => trim((string) ($settings['content']['tagline'] ?? '')),
         ];
         $settings['bank'] = BankDetails::normalize($settings['bank'] ?? []);
+
+        /**
+         * Columns are a list, and array_replace_recursive() merges lists index
+         * by index, so removing a column would leave the old last one behind.
+         * Whichever list was sent wins outright instead.
+         */
+        $settings['columns'] = ItemColumns::normalize(
+            array_key_exists('columns', $incomingSettings)
+                ? $incomingSettings['columns']
+                : ($existingSettings['columns'] ?? null),
+            (string) $settings['preset'],
+        );
 
         return $settings;
     }
@@ -486,5 +503,19 @@ class InvoiceTemplateController extends Controller
             ],
             'bank' => BankDetails::normalize([]),
         ];
+    }
+
+    /**
+     * The company whose details the preview sheet carries, so what the user
+     * styles looks like their own paperwork rather than a sample company's.
+     *
+     * @return array{name: string, address: ?string, phone: ?string, email: ?string, tpin: ?string, logo_url: ?string}|null
+     */
+    private function previewCompany(int $companyId): ?array
+    {
+        return Company::query()
+            ->whereKey($companyId)
+            ->first(['id', 'name', 'address', 'phone', 'email', 'tpin', 'logo_path'])
+            ?->only(['name', 'address', 'phone', 'email', 'tpin', 'logo_url']);
     }
 }

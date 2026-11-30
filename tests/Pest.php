@@ -148,6 +148,126 @@ function pendingDpoPayment(
     ]);
 }
 
+/*
+|--------------------------------------------------------------------------
+| Redstone helpers
+|--------------------------------------------------------------------------
+|
+| Redstone is faked endpoint by endpoint, keyed by the path under v1/payment/,
+| with stray requests refused — so a test that forgets to answer a call fails
+| loudly instead of letting the real gateway answer it.
+|
+*/
+
+const REDSTONE_REF = 'PY_RD_c04dd4b425';
+
+/**
+ * @param  array<string, mixed>  $responses
+ */
+function fakeRedstone(array $responses): void
+{
+    Illuminate\Support\Facades\Http::preventStrayRequests();
+
+    Illuminate\Support\Facades\Http::fake(collect($responses)
+        ->mapWithKeys(fn (mixed $response, string $path): array => ["api.redstonepgs.com/v1/payment/{$path}" => $response])
+        ->all());
+}
+
+/**
+ * Redstone's envelope: `status` is about the request, the payment's own
+ * status lives inside `data`.
+ *
+ * @param  array<string, mixed>  $data
+ */
+function redstoneReply(array $data, int $status = 200): mixed
+{
+    return Illuminate\Support\Facades\Http::response([
+        'status' => 'success',
+        'code' => $status,
+        'message' => 'success',
+        'data' => $data,
+    ], $status);
+}
+
+/**
+ * What POST v1/payment/init answers: the payment is open, nothing has reached
+ * the phone.
+ */
+function redstoneOpened(string $reference = REDSTONE_REF): mixed
+{
+    return redstoneReply([
+        'payment_link' => 'https://merchant.redstonepgs.com/checkout/'.$reference,
+        'reference' => $reference,
+        'payment_id' => 'b05d7e8a',
+        'status' => 'pending',
+    ]);
+}
+
+/**
+ * What POST v1/payment/pay/{reference} answers once the prompt is on its way.
+ */
+function redstonePrompted(): mixed
+{
+    return redstoneReply([
+        'message' => 'payment sent for processing',
+        'method' => 'mobilemoney',
+        'payment_status' => 'pending',
+        'operator' => 'Airtel',
+    ]);
+}
+
+/**
+ * What GET v1/payment/{reference} answers. The live API carries the failure
+ * code as reason_for_failure, an empty string on success.
+ */
+function redstoneStatus(string $status, string $reason = '', string $reference = REDSTONE_REF): mixed
+{
+    return redstoneReply(['reference' => $reference, 'status' => $status, 'reason_for_failure' => $reason]);
+}
+
+/**
+ * Both gateway calls answering happily: the payment opens and the prompt goes out.
+ */
+function fakeRedstonePrompt(): void
+{
+    fakeRedstone(['init' => redstoneOpened(), 'pay/'.REDSTONE_REF => redstonePrompted()]);
+}
+
+/**
+ * A payment whose prompt is out on the phone — the state every webhook, status
+ * page and sweep test starts from.
+ */
+function pendingRedstonePayment(
+    App\Models\User $user,
+    App\Models\Plan $plan,
+    ?App\Models\Coupon $coupon = null,
+    string $reference = REDSTONE_REF,
+): App\Models\Payment {
+    $subscription = App\Models\Subscription::create([
+        'user_id' => $user->id,
+        'plan_id' => $plan->id,
+        'status' => 'pending_payment',
+        'starts_at' => now(),
+        'payment_method' => App\Models\Payment::METHOD_REDSTONE,
+        'payment_reference' => $reference,
+    ]);
+
+    return App\Models\Payment::factory()->redstone()->create([
+        'user_id' => $user->id,
+        'subscription_id' => $subscription->id,
+        'plan_id' => $plan->id,
+        'coupon_id' => $coupon?->id,
+        'coupon_code' => $coupon?->code,
+        'amount' => $plan->price,
+        'original_amount' => $plan->price,
+        'currency_code' => $plan->currency_code,
+        'charged_amount' => $plan->price,
+        'charged_currency_code' => $plan->currency_code,
+        'redstone_reference' => $reference,
+        'phone_number' => '260971234567',
+    ]);
+}
+
 /**
  * A user with an active company, an invoice template and one client, which is
  * the minimum state the invoice create endpoint accepts.

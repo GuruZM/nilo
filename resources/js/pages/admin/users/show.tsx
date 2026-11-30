@@ -55,6 +55,7 @@ const METHOD_LABELS: Record<string, string> = {
     bank_transfer: 'Bank transfer',
     coupon: 'Coupon',
     dpo: 'Card / mobile money',
+    redstone: 'Mobile money',
     free: 'Free plan',
     admin_assigned: 'Assigned by Nilo',
 };

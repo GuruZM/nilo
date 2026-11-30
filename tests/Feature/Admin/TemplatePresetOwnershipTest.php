@@ -150,9 +150,6 @@ it('offers the builder only the presets the company may use', function () {
             ->component('settings/invoicetemplates/builder')
             ->where('presets', [
                 ['id' => 'wave_premium', 'exclusive' => false],
-                ['id' => 'modern_minimal', 'exclusive' => false],
-                ['id' => 'classic_business', 'exclusive' => false],
-                ['id' => 'bold_header', 'exclusive' => false],
             ])
         );
 });
@@ -215,19 +212,19 @@ it('leaves unowned presets open to every company', function () {
     ProprietaryPreset::query()->create(['preset' => 'meridian', 'company_id' => Company::factory()->create()->id]);
 
     $this->actingAs($user)
-        ->post('/settings/invoice-templates', presetTemplatePayload('bold_header'))
+        ->post('/settings/invoice-templates', presetTemplatePayload('wave_premium'))
         ->assertSessionHasNoErrors();
 
-    expect(InvoiceTemplate::query()->where('company_id', $company->id)->sole()->settings['preset'])->toBe('bold_header');
+    expect(InvoiceTemplate::query()->where('company_id', $company->id)->sole()->settings['preset'])->toBe('wave_premium');
 });
 
-it('refuses a preset that is not in the catalogue', function () {
+it('refuses a preset that is not in the catalogue', function (string $preset) {
     [$user] = presetTenant();
 
     $this->actingAs($user)
-        ->post('/settings/invoice-templates', presetTemplatePayload('made_up'))
+        ->post('/settings/invoice-templates', presetTemplatePayload($preset))
         ->assertSessionHasErrors('settings.preset');
-});
+})->with(['made_up', 'bold_header']);
 
 it('prints a template on someone else\'s proprietary preset as wave premium', function () {
     $owner = Company::factory()->create();
@@ -253,4 +250,16 @@ it('frees a proprietary preset when its owner is deleted', function () {
     $company->delete();
 
     expect(ProprietaryPreset::query()->count())->toBe(0);
+});
+
+it('prints a template saved on a retired design as wave premium', function () {
+    $company = Company::factory()->create();
+    $template = InvoiceTemplate::query()->create([
+        'company_id' => $company->id,
+        'type' => 'invoice',
+        'name' => 'Bold header',
+        'settings' => ['preset' => 'bold_header'],
+    ]);
+
+    expect(app(InvoiceDocumentRenderer::class)->normalizedSettings($template)['preset'])->toBe('wave_premium');
 });

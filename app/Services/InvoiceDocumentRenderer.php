@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceTemplate;
 use App\Models\ProprietaryPreset;
 use App\Support\BankDetails;
+use App\Support\ItemColumns;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\View;
 
@@ -93,15 +94,45 @@ class InvoiceDocumentRenderer
         );
 
         /**
-         * A template saved before its preset went proprietary keeps the preset
-         * in its settings, so the lock is enforced here at print time as well
-         * as when saving.
+         * A template keeps its preset in its settings, so one saved before the
+         * design went proprietary, or on a design since retired from the
+         * catalogue, is caught here at print time as well as when saving.
          */
-        if (in_array($settings['preset'], ProprietaryPreset::lockedFor($template?->company_id), true)) {
+        $preset = TemplatePreset::tryFrom((string) $settings['preset']);
+
+        if ($preset === null || in_array($preset->value, ProprietaryPreset::lockedFor($template?->company_id), true)) {
             $settings['preset'] = TemplatePreset::fallback()->value;
         }
 
+        /** Taken from the saved list alone; see InvoiceTemplateController::normalizedSettings(). */
+        $settings['columns'] = ItemColumns::normalize($saved['columns'] ?? null, $settings['preset']);
+
         return $settings;
+    }
+
+    /**
+     * A company's templates of one type as the document forms list them, each
+     * carrying the item columns its sheet prints so the form can ask for
+     * exactly those.
+     *
+     * @return list<array{id: int, name: string, is_default: bool, columns: list<array{key: string, type: string, label: string, visible: bool}>}>
+     */
+    public function pickerTemplates(int $companyId, string $type): array
+    {
+        return InvoiceTemplate::query()
+            ->where('company_id', $companyId)
+            ->where('type', $type)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'company_id', 'name', 'is_default', 'settings'])
+            ->map(fn (InvoiceTemplate $template): array => [
+                'id' => $template->id,
+                'name' => $template->name,
+                'is_default' => $template->is_default,
+                'columns' => $this->normalizedSettings($template)['columns'],
+            ])
+            ->values()
+            ->all();
     }
 
     /**
