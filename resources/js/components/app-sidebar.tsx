@@ -1,4 +1,4 @@
-import { NavAccordionProvider, NavMain } from '@/components/nav-main';
+import { NavMain, type NavSection } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
@@ -24,7 +24,6 @@ import {
     FileSignature,
     FileText,
     Files,
-    IdCard,
     LayoutGrid,
     LayoutTemplate,
     MessageSquare,
@@ -40,6 +39,51 @@ import {
     Users,
 } from 'lucide-react';
 
+/**
+ * The document register: every type the app can raise, in the order a job
+ * moves through them - quote, bill, credit, dispatch.
+ *
+ * Purchase orders point at a supplier rather than a client, so they are the
+ * one entry here whose money runs the other way, and splitting them out
+ * into a "Purchasing" group beside Suppliers was the obvious alternative.
+ * They stay because the question a user arrives with is "where do I raise a
+ * purchase order", and the answer has to be the same place as every other
+ * document they raise. Direction of trade is an accounting taxonomy, not a
+ * navigation one. Being last in the list carries the distinction far enough.
+ */
+export const documentNavItems: NavItem[] = [
+    {
+        title: 'Invoices',
+        href: '/invoices',
+        icon: FileText,
+    },
+    {
+        title: 'Quotations',
+        href: '/quotations',
+        icon: FileSignature,
+    },
+    {
+        title: 'Receipts',
+        href: '/receipts',
+        icon: Receipt,
+    },
+    {
+        title: 'Credit Notes',
+        href: '/credit-notes',
+        icon: FileMinus,
+    },
+    {
+        title: 'Delivery Notes',
+        href: '/delivery-notes',
+        icon: Truck,
+    },
+    {
+        title: 'Purchase Orders',
+        href: '/purchase-orders',
+        icon: ShoppingCart,
+    },
+];
+
 const mainNavItems: NavItem[] = [
     {
         title: 'Dashboard',
@@ -51,54 +95,11 @@ const mainNavItems: NavItem[] = [
         href: '/companies',
         icon: Building2,
     },
-    /**
-     * The document register: every type the app can raise, in the order a job
-     * moves through them - quote, bill, credit, dispatch.
-     *
-     * Purchase orders point at a supplier rather than a client, so they are the
-     * one entry here whose money runs the other way, and splitting them out
-     * into a "Purchasing" group beside Suppliers was the obvious alternative.
-     * They stay because the question a user arrives with is "where do I raise a
-     * purchase order", and the answer has to be the same place as every other
-     * document they raise. Direction of trade is an accounting taxonomy, not a
-     * navigation one. Being last in the list carries the distinction far enough.
-     */
     {
         title: 'Documents',
         href: '#',
         icon: Files,
-        items: [
-            {
-                title: 'Invoices',
-                href: '/invoices',
-                icon: FileText,
-            },
-            {
-                title: 'Quotations',
-                href: '/quotations',
-                icon: FileSignature,
-            },
-            {
-                title: 'Receipts',
-                href: '/receipts',
-                icon: Receipt,
-            },
-            {
-                title: 'Credit Notes',
-                href: '/credit-notes',
-                icon: FileMinus,
-            },
-            {
-                title: 'Delivery Notes',
-                href: '/delivery-notes',
-                icon: Truck,
-            },
-            {
-                title: 'Purchase Orders',
-                href: '/purchase-orders',
-                icon: ShoppingCart,
-            },
-        ],
+        items: documentNavItems,
     },
     /**
      * Clients and suppliers are the two address books, not documents, so they
@@ -116,20 +117,14 @@ const mainNavItems: NavItem[] = [
         href: '/suppliers',
         icon: Factory,
     },
-    {
-        title: 'Business Cards',
-        href: '/business-cards',
-        icon: IdCard,
-    },
 ];
 
 /**
- * Configuration folds behind a single row rather than standing as its own
+ * Configuration sits behind a single pill rather than standing as its own
  * labelled block. Settings is somewhere a user goes a handful of times and then
- * leaves; the document register is where they work all day. Five permanent rows
- * charged that daily list vertical space for the sake of the occasional visit.
- * The group opens itself whenever a settings page is on screen, so the fold
- * costs a click only when arriving from elsewhere.
+ * leaves; the document register is where they work all day. The rail opens at
+ * the settings level whenever a settings page is on screen, so the extra tap
+ * is paid only when arriving from elsewhere.
  */
 const settingsNavItems: NavItem[] = [
     {
@@ -174,6 +169,34 @@ const settingsNavItems: NavItem[] = [
             },
         ],
     },
+];
+
+/**
+ * Every leaf below a group, in order, with nested entries (the template kinds)
+ * borrowing their parent's icon. The top-bar shell lays a group out as one row
+ * of pills, which has no room for a second level.
+ */
+const flattenNav = (
+    items: NavItem[],
+    parentIcon?: NavItem['icon'],
+): NavItem[] =>
+    items.flatMap((item) =>
+        item.items?.length
+            ? flattenNav(item.items, item.icon ?? parentIcon)
+            : [{ ...item, icon: item.icon ?? parentIcon }],
+    );
+
+export const settingsSectionItems: NavItem[] = flattenNav(
+    settingsNavItems.flatMap((item) => item.items ?? []),
+);
+
+/**
+ * The groups whose pages share a row of section pills under the top bar, so
+ * moving between sibling registers never needs a trip back to the dashboard.
+ */
+export const sectionGroups: { title: string; items: NavItem[] }[] = [
+    { title: 'Documents', items: documentNavItems },
+    { title: 'Settings', items: settingsSectionItems },
 ];
 
 const adminNavItems: NavItem[] = [
@@ -250,6 +273,19 @@ export function AppSidebar({ fullWidth = false }: { fullWidth?: boolean }) {
     // middleware, so the way out is offered only when the app is reachable.
     const canReturnToApp = subscription?.status === 'active';
 
+    const navSections: NavSection[] = inAdminMode
+        ? [
+              { label: 'Admin', items: adminNavItems },
+              ...(canReturnToApp
+                  ? [{ label: 'App', items: backToAppNavItems }]
+                  : []),
+          ]
+        : [
+              { label: 'Menu', items: mainNavItems },
+              { items: settingsNavItems },
+              ...(isAdmin ? [{ label: 'Admin', items: adminNavItems }] : []),
+          ];
+
     return (
         <Sidebar
             collapsible="icon"
@@ -278,21 +314,7 @@ export function AppSidebar({ fullWidth = false }: { fullWidth?: boolean }) {
                 </SidebarHeader>
 
                 <SidebarContent className="gap-0 pb-4">
-                    <NavAccordionProvider>
-                        {!inAdminMode && (
-                            <>
-                                <NavMain items={mainNavItems} label="Menu" />
-                                {/* No group label: the row is its own heading. */}
-                                <NavMain items={settingsNavItems} />
-                            </>
-                        )}
-                        {isAdmin && (
-                            <NavMain items={adminNavItems} label="Admin" />
-                        )}
-                        {inAdminMode && canReturnToApp && (
-                            <NavMain items={backToAppNavItems} label="App" />
-                        )}
-                    </NavAccordionProvider>
+                    <NavMain sections={navSections} />
                 </SidebarContent>
             </div>
 

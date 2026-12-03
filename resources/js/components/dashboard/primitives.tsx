@@ -129,7 +129,7 @@ export function pillButtonClass(
         'disabled:pointer-events-none disabled:opacity-50',
         size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm',
         variant === 'solid' &&
-            'bg-brand text-brand-foreground shadow-[0_6px_16px_-6px_rgb(0_65_125/0.6)] hover:bg-brand-700',
+            'bg-brand text-brand-foreground shadow-[0_6px_16px_-6px_rgb(11_29_56/0.45)] hover:bg-brand-700',
         variant === 'soft' &&
             'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200 dark:hover:bg-brand-500/25',
         variant === 'ghost' &&

@@ -1,12 +1,9 @@
 import NewPasswordController from '@/actions/App/Http/Controllers/Auth/NewPasswordController';
-import { Form, Head } from '@inertiajs/react';
-
-import InputError from '@/components/input-error';
-import NiloSpinner from '@/components/nilo-spinner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import AuthField from '@/components/auth/auth-field';
+import AuthSubmitButton from '@/components/auth/auth-submit-button';
 import AuthLayout from '@/layouts/auth-layout';
+import { Form, Head } from '@inertiajs/react';
+import { Lock, Mail } from 'lucide-react';
 
 interface ResetPasswordProps {
     token: string;
@@ -27,70 +24,51 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                 resetOnSuccess={['password', 'password_confirmation']}
             >
                 {({ processing, errors }) => (
-                    <div className="grid gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="email" className="font-medium">
-                                Email
-                            </Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                name="email"
-                                autoComplete="email"
-                                value={email}
-                                className="mt-1 block w-full"
-                                readOnly
-                            />
-                            <InputError
-                                message={errors.email}
-                                className="mt-2"
-                            />
-                        </div>
+                    <div className="grid gap-5">
+                        <AuthField
+                            id="email"
+                            label="Email address"
+                            icon={Mail}
+                            type="email"
+                            name="email"
+                            autoComplete="email"
+                            value={email}
+                            readOnly
+                            className="bg-muted/50"
+                            error={errors.email}
+                        />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password" className="font-medium">
-                                Password
-                            </Label>
-                            <Input
-                                id="password"
-                                type="password"
-                                name="password"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                autoFocus
-                            />
-                            <InputError message={errors.password} />
-                        </div>
+                        <AuthField
+                            id="password"
+                            label="New password"
+                            icon={Lock}
+                            type="password"
+                            name="password"
+                            required
+                            autoFocus
+                            autoComplete="new-password"
+                            hint="Use at least 8 characters."
+                            error={errors.password}
+                        />
 
-                        <div className="grid gap-2">
-                            <Label
-                                htmlFor="password_confirmation"
-                                className="font-medium"
-                            >
-                                Confirm password
-                            </Label>
-                            <Input
-                                id="password_confirmation"
-                                type="password"
-                                name="password_confirmation"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                            />
-                            <InputError
-                                message={errors.password_confirmation}
-                                className="mt-2"
-                            />
-                        </div>
+                        <AuthField
+                            id="password_confirmation"
+                            label="Confirm password"
+                            icon={Lock}
+                            type="password"
+                            name="password_confirmation"
+                            required
+                            autoComplete="new-password"
+                            error={errors.password_confirmation}
+                        />
 
-                        <Button
-                            type="submit"
-                            className="mt-4 w-full"
-                            disabled={processing}
+                        <AuthSubmitButton
+                            className="mt-1"
+                            processing={processing}
                             data-test="reset-password-button"
                         >
-                            {processing && <NiloSpinner size={16} />}
                             Reset password
-                        </Button>
+                        </AuthSubmitButton>
                     </div>
                 )}
             </Form>

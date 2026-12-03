@@ -65,7 +65,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 /** SVG strokes take literal colours, matching the dashboard's ring meters. */
-const RING_BRAND = '#00417d';
+const RING_BRAND = '#1a56db';
 const RING_AMBER = '#d97706';
 
 const METHOD_LABELS: Record<string, string> = {

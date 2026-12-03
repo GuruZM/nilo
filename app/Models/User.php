@@ -43,6 +43,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $hidden = [
         'password',
         'remember_token',
+        'apple_refresh_token',
     ];
 
     /**
@@ -52,7 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function linkedProviders(): array
     {
-        return collect(['google', 'linkedin'])
+        return collect(['google', 'linkedin', 'apple'])
             ->filter(fn (string $provider): bool => filled($this->providerId($provider)))
             ->values()
             ->all();
@@ -111,6 +112,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'apple_refresh_token' => 'encrypted',
         ];
     }
     /**

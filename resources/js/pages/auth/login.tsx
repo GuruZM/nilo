@@ -1,11 +1,12 @@
 import AuthenticatedSessionController from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
+import AppleLoginButton from '@/components/apple-login-button';
 import AuthField from '@/components/auth/auth-field';
+import AuthNotice from '@/components/auth/auth-notice';
+import AuthSubmitButton from '@/components/auth/auth-submit-button';
 import GoogleLoginButton from '@/components/google-login-button';
 import LinkedInLoginButton from '@/components/linkedin-login-button';
-import NiloSpinner from '@/components/nilo-spinner';
 import PasskeyLoginButton from '@/components/passkey-login-button';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
@@ -13,7 +14,7 @@ import { register } from '@/routes';
 import { request } from '@/routes/password';
 import { type SharedData } from '@/types';
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import { type FormEvent } from 'react';
 
 interface LoginProps {
@@ -41,17 +42,9 @@ export default function Login({ status, canResetPassword }: LoginProps) {
         <AuthLayout title="Sign in">
             <Head title="Log in" />
 
-            {status && (
-                <div className="rounded-xl border border-brand/20 bg-brand-50 px-4 py-3 text-center text-sm font-medium text-brand dark:bg-brand-950/50 dark:text-brand-300">
-                    {status}
-                </div>
-            )}
+            {status && <AuthNotice>{status}</AuthNotice>}
 
-            {flash.error && (
-                <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-center text-sm font-medium text-destructive">
-                    {flash.error}
-                </div>
-            )}
+            {flash.error && <AuthNotice tone="error">{flash.error}</AuthNotice>}
 
             <form onSubmit={submit} className="flex flex-col gap-6">
                 <div className="grid gap-5">
@@ -117,25 +110,17 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         </Label>
                     </div>
 
-                    <Button
-                        type="submit"
-                        className="group mt-1 h-12 w-full rounded-xl bg-brand text-[15px] font-semibold text-white shadow-lg shadow-brand-900/20 transition-all duration-200 hover:bg-brand-700 hover:shadow-xl hover:shadow-brand-900/30 active:scale-[0.99]"
+                    <AuthSubmitButton
+                        className="mt-1"
                         tabIndex={4}
-                        disabled={processing}
+                        processing={processing}
                         data-test="login-button"
                     >
-                        {processing ? (
-                            <NiloSpinner size={16} />
-                        ) : (
-                            <>
-                                Log in
-                                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                            </>
-                        )}
-                    </Button>
+                        Log in
+                    </AuthSubmitButton>
                 </div>
 
-                <p className="text-right text-sm text-muted-foreground">
+                <p className="text-center text-sm text-muted-foreground sm:text-right">
                     New to Nilo?{' '}
                     <TextLink
                         href={register()}
@@ -153,17 +138,17 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         <span className="w-full border-t border-border" />
                     </div>
                     <div className="relative flex justify-center">
-                        <span className="bg-background px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                        <span className="bg-card px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                             or
                         </span>
                     </div>
                 </div>
-                <PasskeyLoginButton autofill tabIndex={6} />
-
                 <div className="flex items-center justify-center gap-3">
+                    <PasskeyLoginButton autofill iconOnly tabIndex={6} />
                     <GoogleLoginButton iconOnly tabIndex={7} />
+                    {oauth.apple && <AppleLoginButton iconOnly tabIndex={8} />}
                     {oauth.linkedin && (
-                        <LinkedInLoginButton iconOnly tabIndex={8} />
+                        <LinkedInLoginButton iconOnly tabIndex={9} />
                     )}
                 </div>
             </div>

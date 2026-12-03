@@ -55,7 +55,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     return (
         <div className="flex w-full flex-col gap-4 py-3 lg:flex-row">
             <aside className="w-full lg:w-56 lg:shrink-0">
-                <Panel className="p-2 sm:p-2 lg:sticky lg:top-3">
+                <Panel className="p-2 sm:p-2 lg:sticky lg:top-20">
                     <nav className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
                         {sidebarNavItems.map((item) => {
                             const href = toPath(item.href);

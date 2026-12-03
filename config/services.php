@@ -65,6 +65,47 @@ return [
         'tokeninfo_url' => env('GOOGLE_TOKENINFO_URL', 'https://oauth2.googleapis.com/tokeninfo'),
     ],
 
+    /*
+     * Sign in with Apple, from the iOS app and the website.
+     *
+     * `client_ids` are the audiences an identity token may be addressed to: the
+     * app's bundle id, plus the web Services ID. `web_client_id` is that Services
+     * ID; the web button only shows when it is set. `redirect` must match a
+     * Return URL registered on the Services ID exactly, and Apple refuses
+     * localhost and plain http. The team, key and private key sign the client
+     * secret Apple asks for when a grant is exchanged or revoked; without them
+     * sign-in still works, but tokens are not revoked on account deletion.
+     */
+    'apple' => [
+        'client_ids' => array_values(array_unique(array_filter(array_map('trim', [
+            ...explode(',', (string) env('APPLE_CLIENT_IDS', 'com.resonantt.nilo')),
+            (string) env('APPLE_WEB_CLIENT_ID'),
+        ])))),
+        'web_client_id' => env('APPLE_WEB_CLIENT_ID'),
+        'redirect' => env('APPLE_REDIRECT_URI'),
+        'authorize_url' => env('APPLE_AUTHORIZE_URL', 'https://appleid.apple.com/auth/authorize'),
+        'team_id' => env('APPLE_TEAM_ID'),
+        'key_id' => env('APPLE_KEY_ID'),
+        'private_key' => env('APPLE_PRIVATE_KEY'),
+        'jwks_url' => env('APPLE_JWKS_URL', 'https://appleid.apple.com/auth/keys'),
+        'token_url' => env('APPLE_TOKEN_URL', 'https://appleid.apple.com/auth/token'),
+        'revoke_url' => env('APPLE_REVOKE_URL', 'https://appleid.apple.com/auth/revoke'),
+    ],
+
+    /*
+     * In-app purchases, brokered by RevenueCat.
+     *
+     * Each RevenueCat entitlement identifier is the slug of the Nilo plan it
+     * grants (`pro`, `business`, ...), so no product-to-plan table is kept here.
+     * The secret key reads a subscriber's entitlements; the webhook secret is
+     * the Authorization header RevenueCat is configured to send.
+     */
+    'revenuecat' => [
+        'secret_key' => env('REVENUECAT_SECRET_KEY'),
+        'webhook_secret' => env('REVENUECAT_WEBHOOK_SECRET'),
+        'api_url' => env('REVENUECAT_API_URL', 'https://api.revenuecat.com/v1'),
+    ],
+
     'linkedin-openid' => [
         'enabled' => env('LINKEDIN_ENABLED', false),
         'client_id' => env('LINKEDIN_CLIENT_ID'),

@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\Auth\AppleTokenController;
 use App\Http\Controllers\Api\V1\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Api\V1\Auth\GoogleTokenController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Api\V1\Billing\StoreSubscriptionController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\CreditNoteController;
@@ -16,6 +19,8 @@ use App\Http\Controllers\Api\V1\DocumentSetupController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\InvoicePaymentController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\QuotationController;
 use App\Http\Controllers\Api\V1\SupplierController;
@@ -31,6 +36,14 @@ use Illuminate\Support\Facades\Route;
  * active company.
  */
 Route::prefix('v1')->name('api.v1.')->group(function () {
+    /**
+     * The web app's version, public so the mobile app's signed-out screens
+     * can show the same number the web footer does.
+     */
+    Route::get('/version', fn () => response()->json([
+        'version' => (string) config('app.version'),
+    ]))->middleware('throttle:60,1')->name('version');
+
     Route::prefix('auth')->name('auth.')->group(function () {
         Route::post('/register', [RegisteredUserController::class, 'store'])
             ->middleware('throttle:10,1')
@@ -47,6 +60,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/google', [GoogleTokenController::class, 'store'])
             ->middleware('throttle:10,1')
             ->name('google');
+
+        Route::post('/apple', [AppleTokenController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('apple');
 
         Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
             ->middleware('throttle:6,1')
@@ -74,13 +91,39 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ]))->name('ping');
 
         Route::get('/me', [MeController::class, 'show'])->name('me');
+
+        /** Account deletion, which both app stores require be reachable in-app. */
+        Route::delete('/me', [AccountController::class, 'destroy'])
+            ->middleware('throttle:6,1')
+            ->name('me.destroy');
+
         Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+
+        /**
+         * Creating a company is part of getting started, so it sits before the
+         * company gate like the list does: a new account has no company to name.
+         */
+        Route::post('/companies', [CompanyController::class, 'store'])
+            ->middleware('verified')
+            ->name('companies.store');
+
+        /** The paywall's plan list, and the post-purchase "apply it now" call. */
+        Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
+        Route::post('/billing/sync', [StoreSubscriptionController::class, 'sync'])
+            ->middleware('throttle:20,1')
+            ->name('billing.sync');
         Route::get('/currencies', [CurrencyController::class, 'index'])->name('currencies.index');
     });
+
+    /** RevenueCat calls this with a shared secret, not a user token. */
+    Route::post('/webhooks/revenuecat', [StoreSubscriptionController::class, 'webhook'])
+        ->middleware('throttle:120,1')
+        ->name('webhooks.revenuecat');
 
     /** The tenant app. Everything here acts for one company. */
     Route::middleware(['auth:sanctum', 'verified', 'subscribed', 'api.company'])->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
 
         Route::apiResource('clients', ClientController::class);
         Route::apiResource('suppliers', SupplierController::class);

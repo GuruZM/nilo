@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\Auth\AppleController;
 use App\Models\Currency;
 use App\Services\CurrencyRollup;
+use App\Services\NotificationFeed;
 use App\Services\SubscriptionLimitService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -47,6 +49,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
 
             'name' => config('app.name'),
+
+            /** Shown in the footer of every signed-in page. */
+            'appVersion' => (string) config('app.version'),
 
             /**
              * Keeps the `csrf-token` meta tag current.
@@ -189,12 +194,22 @@ class HandleInertiaRequests extends Middleware
                 ];
             },
 
+            /**
+             * Live alerts for the bell in the top bar: overdue and soon-due
+             * invoices and a plan falling due. Worked out per request rather
+             * than stored, so there is nothing to mark as read.
+             */
+            'notifications' => fn () => $request->user()
+                ? app(NotificationFeed::class)->for($request->user())
+                : null,
+
             'sidebarOpen' => ! $request->hasCookie('sidebar_state')
                 || $request->cookie('sidebar_state') === 'true',
 
             // ✅ Which social login providers are enabled (drives the auth buttons)
             'oauth' => [
                 'linkedin' => (bool) config('services.linkedin-openid.enabled'),
+                'apple' => AppleController::enabled(),
             ],
         ];
     }

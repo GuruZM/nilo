@@ -1336,7 +1336,7 @@ export default function CreditNotesCreate({
 
                         {/* ============ Sidebar ============ */}
                         <div className="lg:col-span-4">
-                            <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pb-1">
+                            <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pb-1">
                                 {/* Navigation */}
                                 <Panel>
                                     <div className="flex items-center gap-2">

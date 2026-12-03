@@ -1,11 +1,9 @@
-import InputError from '@/components/input-error';
-import NiloSpinner from '@/components/nilo-spinner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import AuthField from '@/components/auth/auth-field';
+import AuthSubmitButton from '@/components/auth/auth-submit-button';
 import AuthLayout from '@/layouts/auth-layout';
 import { store } from '@/routes/password/confirm';
 import { Form, Head } from '@inertiajs/react';
+import { Lock } from 'lucide-react';
 
 export default function ConfirmPassword() {
     return (
@@ -17,32 +15,26 @@ export default function ConfirmPassword() {
 
             <Form {...store.form()} resetOnSuccess={['password']}>
                 {({ processing, errors }) => (
-                    <div className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="password" className="font-medium">
-                                Password
-                            </Label>
-                            <Input
-                                id="password"
-                                type="password"
-                                name="password"
-                                autoComplete="current-password"
-                                autoFocus
-                            />
+                    <div className="grid gap-5">
+                        <AuthField
+                            id="password"
+                            label="Password"
+                            icon={Lock}
+                            type="password"
+                            name="password"
+                            required
+                            autoFocus
+                            autoComplete="current-password"
+                            error={errors.password}
+                        />
 
-                            <InputError message={errors.password} />
-                        </div>
-
-                        <div className="flex items-center">
-                            <Button
-                                className="w-full"
-                                disabled={processing}
-                                data-test="confirm-password-button"
-                            >
-                                {processing && <NiloSpinner size={16} />}
-                                Confirm password
-                            </Button>
-                        </div>
+                        <AuthSubmitButton
+                            className="mt-1"
+                            processing={processing}
+                            data-test="confirm-password-button"
+                        >
+                            Confirm password
+                        </AuthSubmitButton>
                     </div>
                 )}
             </Form>

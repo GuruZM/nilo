@@ -157,11 +157,12 @@ function Switcher({
     );
 }
 
-export function WorkspaceSwitchers({ className }: { className?: string }) {
+/**
+ * The companies and display currencies the user can switch between, and the
+ * actions that switch them. Shared by the sidebar switchers and the top bar.
+ */
+export function useWorkspace() {
     const props = usePage().props as unknown as WorkspacePageProps;
-    const { state, isMobile } = useSidebar();
-    const collapsed = state === 'collapsed' && !isMobile;
-
     const companyProp = props.companies;
 
     const companies = React.useMemo<Company[]>(
@@ -186,7 +187,7 @@ export function WorkspaceSwitchers({ className }: { className?: string }) {
     const currencies: Currency[] = props.currencies?.all ?? [];
     const activeCurrency: Currency | null = props.currencies?.current ?? null;
 
-    const handleCompanySwitch = (companyId: string) => {
+    const switchCompany = (companyId: string) => {
         router.post(
             '/companies/switch',
             { company_id: Number(companyId) },
@@ -201,7 +202,7 @@ export function WorkspaceSwitchers({ className }: { className?: string }) {
         );
     };
 
-    const handleCurrencySwitch = (currencyCode: string) => {
+    const switchCurrency = (currencyCode: string) => {
         router.post(
             '/currencies/switch',
             { currency_code: currencyCode },
@@ -215,6 +216,30 @@ export function WorkspaceSwitchers({ className }: { className?: string }) {
             },
         );
     };
+
+    return {
+        companies,
+        activeCompanyId,
+        activeCompany,
+        currencies,
+        activeCurrency,
+        switchCompany,
+        switchCurrency,
+    };
+}
+
+export function WorkspaceSwitchers({ className }: { className?: string }) {
+    const { state, isMobile } = useSidebar();
+    const collapsed = state === 'collapsed' && !isMobile;
+    const {
+        companies,
+        activeCompanyId,
+        activeCompany,
+        currencies,
+        activeCurrency,
+        switchCompany: handleCompanySwitch,
+        switchCurrency: handleCurrencySwitch,
+    } = useWorkspace();
 
     return (
         <div className={cn('flex flex-col gap-1', className)}>

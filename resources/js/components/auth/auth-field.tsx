@@ -64,7 +64,7 @@ export default function AuthField({
                     aria-invalid={error ? true : undefined}
                     onChange={handleChange}
                     className={cn(
-                        'h-12 rounded-xl border-border/70 bg-transparent pl-11 text-[15px] shadow-sm transition-all duration-200',
+                        'h-11 rounded-xl border-border bg-transparent pl-11 text-base shadow-sm transition-all duration-200 sm:text-[15px]',
                         'hover:border-border',
                         'focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/20',
                         'aria-invalid:border-destructive aria-invalid:ring-destructive/20',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\AppleController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
@@ -44,7 +45,23 @@ Route::middleware('guest')->group(function () {
 
     Route::get('auth/linkedin/callback', [LinkedInController::class, 'callback'])
         ->name('linkedin.callback');
+
+    Route::get('auth/apple', [AppleController::class, 'redirect'])
+        ->name('apple.redirect');
+
+    Route::get('auth/apple/callback', [AppleController::class, 'callback'])
+        ->name('apple.callback');
 });
+
+/*
+ * Apple's return leg is a cross-site form post that arrives without the
+ * session cookie. It runs outside the `web` stack so no fresh session is
+ * started and written over the browser's real one; see AppleController.
+ */
+Route::post('auth/apple/callback', [AppleController::class, 'receive'])
+    ->withoutMiddleware('web')
+    ->middleware('throttle:20,1')
+    ->name('apple.callback.receive');
 
 /*
  * Each provider gets one redirect URI registered with it, and these are they.

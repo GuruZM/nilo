@@ -39,6 +39,8 @@ class MeController extends Controller
         return response()->json([
             'user' => new UserResource($user),
             'roles' => $user->getRoleNames(),
+            /** The release the web footer shows, so the phone's footer matches it. */
+            'app_version' => (string) config('app.version'),
             'companies' => [
                 'all' => CompanyResource::collection($companies),
                 'current_id' => $this->currentCompanyId($user, $companies),
@@ -57,6 +59,10 @@ class MeController extends Controller
                     'slug' => $plan->slug,
                 ] : null,
                 'status' => $subscription?->status,
+                'ends_at' => $subscription?->ends_at?->toIso8601String(),
+                // Lets the app send store subscribers to the store's own
+                // "manage subscription" page instead of anywhere else.
+                'payment_method' => $subscription?->payment_method,
                 'usage' => $limiter->usage(),
             ],
         ]);
