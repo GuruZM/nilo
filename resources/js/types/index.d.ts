@@ -45,8 +45,26 @@ export interface SubscriptionData {
     usage: UsageData | null;
 }
 
+export interface NotificationItem {
+    key: string;
+    tone: 'danger' | 'warning' | 'info';
+    title: string;
+    body: string;
+    href: string;
+}
+
+export interface NotificationFeed {
+    /** Every alert, even those past the list's cap. */
+    count: number;
+    items: NotificationItem[];
+}
+
 export interface SharedData {
     name: string;
+    /** The release shown in the app footer, e.g. "2". */
+    appVersion: string;
+    /** Live alerts for the bell in the top bar; null for guests. */
+    notifications: NotificationFeed | null;
     /** Mirrored into the `csrf-token` meta tag on every visit; see lib/csrf.ts. */
     csrfToken: string;
     quote: { message: string; author: string };
@@ -55,6 +73,7 @@ export interface SharedData {
     sidebarOpen: boolean;
     oauth: {
         linkedin: boolean;
+        apple: boolean;
     };
     flash: {
         success?: string;

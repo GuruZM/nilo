@@ -1,18 +1,17 @@
+import AuthField from '@/components/auth/auth-field';
+import AuthSubmitButton from '@/components/auth/auth-submit-button';
 import InputError from '@/components/input-error';
-import NiloSpinner from '@/components/nilo-spinner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     InputOTP,
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
-import { Label } from '@/components/ui/label';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import AuthLayout from '@/layouts/auth-layout';
 import { store } from '@/routes/two-factor/login';
 import { Form, Head } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
+import { KeyRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 export default function TwoFactorChallenge() {
@@ -54,87 +53,75 @@ export default function TwoFactorChallenge() {
         >
             <Head title="Two-Factor Authentication" />
 
-            <div className="space-y-6">
-                <Form
-                    {...store.form()}
-                    className="space-y-4"
-                    resetOnError
-                    resetOnSuccess={!showRecoveryInput}
-                >
-                    {({ errors, processing, clearErrors }) => (
-                        <>
-                            {showRecoveryInput ? (
-                                <div className="grid gap-2">
-                                    <Label
-                                        htmlFor="recovery_code"
-                                        className="font-medium"
+            <Form
+                {...store.form()}
+                className="flex flex-col gap-6"
+                resetOnError
+                resetOnSuccess={!showRecoveryInput}
+            >
+                {({ errors, processing, clearErrors }) => (
+                    <>
+                        {showRecoveryInput ? (
+                            <AuthField
+                                id="recovery_code"
+                                label="Recovery code"
+                                icon={KeyRound}
+                                name="recovery_code"
+                                type="text"
+                                autoFocus={showRecoveryInput}
+                                autoComplete="one-time-code"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                required
+                                error={errors.recovery_code}
+                            />
+                        ) : (
+                            <div className="flex flex-col items-center gap-3 text-center">
+                                <div className="flex w-full justify-center">
+                                    <InputOTP
+                                        name="code"
+                                        maxLength={OTP_MAX_LENGTH}
+                                        value={code}
+                                        onChange={(value) => setCode(value)}
+                                        disabled={processing}
+                                        pattern={REGEXP_ONLY_DIGITS}
+                                        autoFocus
                                     >
-                                        Recovery code
-                                    </Label>
-                                    <Input
-                                        id="recovery_code"
-                                        name="recovery_code"
-                                        type="text"
-                                        autoFocus={showRecoveryInput}
-                                        required
-                                    />
-                                    <InputError
-                                        message={errors.recovery_code}
-                                    />
+                                        <InputOTPGroup className="shadow-sm">
+                                            {Array.from(
+                                                { length: OTP_MAX_LENGTH },
+                                                (_, index) => (
+                                                    <InputOTPSlot
+                                                        key={index}
+                                                        index={index}
+                                                        className="h-12 w-10 border-border/70 text-lg font-semibold shadow-none first:rounded-l-xl last:rounded-r-xl sm:w-12"
+                                                    />
+                                                ),
+                                            )}
+                                        </InputOTPGroup>
+                                    </InputOTP>
                                 </div>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center space-y-3 text-center">
-                                    <div className="flex w-full items-center justify-center">
-                                        <InputOTP
-                                            name="code"
-                                            maxLength={OTP_MAX_LENGTH}
-                                            value={code}
-                                            onChange={(value) => setCode(value)}
-                                            disabled={processing}
-                                            pattern={REGEXP_ONLY_DIGITS}
-                                        >
-                                            <InputOTPGroup>
-                                                {Array.from(
-                                                    { length: OTP_MAX_LENGTH },
-                                                    (_, index) => (
-                                                        <InputOTPSlot
-                                                            key={index}
-                                                            index={index}
-                                                        />
-                                                    ),
-                                                )}
-                                            </InputOTPGroup>
-                                        </InputOTP>
-                                    </div>
-                                    <InputError message={errors.code} />
-                                </div>
-                            )}
-
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={processing}
-                            >
-                                {processing && <NiloSpinner size={16} />}
-                                Continue
-                            </Button>
-
-                            <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
-                                <button
-                                    type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                    onClick={() =>
-                                        toggleRecoveryMode(clearErrors)
-                                    }
-                                >
-                                    {authConfigContent.toggleText}
-                                </button>
+                                <InputError message={errors.code} />
                             </div>
-                        </>
-                    )}
-                </Form>
-            </div>
+                        )}
+
+                        <AuthSubmitButton processing={processing}>
+                            Continue
+                        </AuthSubmitButton>
+
+                        <div className="text-center text-sm text-muted-foreground">
+                            <span>or you can </span>
+                            <button
+                                type="button"
+                                className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                onClick={() => toggleRecoveryMode(clearErrors)}
+                            >
+                                {authConfigContent.toggleText}
+                            </button>
+                        </div>
+                    </>
+                )}
+            </Form>
         </AuthLayout>
     );
 }

@@ -25,7 +25,7 @@ export function AppShell({
 
     return (
         // The brand backdrop sits behind every card-based page so panels read as raised.
-        <div className="min-h-svh w-full bg-[#132748] bg-[linear-gradient(rgb(4_12_28/0.5),rgb(4_12_28/0.5)),url(/images/app-backdrop.webp)] bg-cover bg-fixed bg-center">
+        <div className="min-h-svh w-full bg-[#0b1d38] bg-[linear-gradient(rgb(4_12_28/0.5),rgb(4_12_28/0.5)),url(/images/app-backdrop.webp)] bg-cover bg-fixed bg-center">
             <SidebarProvider
                 defaultOpen={isOpen}
                 style={{ '--sidebar-width': '17rem' } as React.CSSProperties}

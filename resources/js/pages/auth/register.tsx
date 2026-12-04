@@ -3,16 +3,17 @@ import { cn } from '@/lib/utils';
 import { login } from '@/routes';
 import { type SharedData } from '@/types';
 import { Form, Head, usePage } from '@inertiajs/react';
-import { ArrowRight, Lock, Mail, Pointer, User } from 'lucide-react';
+import { Lock, Mail, Pointer, User } from 'lucide-react';
 import { useState } from 'react';
 
+import AppleLoginButton from '@/components/apple-login-button';
 import AuthField from '@/components/auth/auth-field';
+import AuthNotice from '@/components/auth/auth-notice';
+import AuthSubmitButton from '@/components/auth/auth-submit-button';
 import GoogleLoginButton from '@/components/google-login-button';
 import InputError from '@/components/input-error';
 import LinkedInLoginButton from '@/components/linkedin-login-button';
-import NiloSpinner from '@/components/nilo-spinner';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
@@ -26,11 +27,7 @@ export default function Register() {
         <AuthLayout title="Sign up" tagline="With you every step of the way.">
             <Head title="Register" />
 
-            {flash.error && (
-                <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-center text-sm font-medium text-destructive">
-                    {flash.error}
-                </div>
-            )}
+            {flash.error && <AuthNotice tone="error">{flash.error}</AuthNotice>}
 
             <Form
                 {...RegisteredUserController.store.form()}
@@ -145,24 +142,17 @@ export default function Register() {
                                 <InputError message={errors.terms} />
                             </div>
 
-                            <Button
-                                type="submit"
-                                className="group mt-1 h-12 w-full rounded-xl bg-brand text-[15px] font-semibold text-white shadow-lg shadow-brand-900/20 transition-all duration-200 hover:bg-brand-700 hover:shadow-xl hover:shadow-brand-900/30 active:scale-[0.99]"
+                            <AuthSubmitButton
+                                className="mt-1"
                                 tabIndex={6}
+                                processing={processing}
                                 data-test="register-user-button"
                             >
-                                {processing ? (
-                                    <NiloSpinner size={16} />
-                                ) : (
-                                    <>
-                                        Create account
-                                        <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                                    </>
-                                )}
-                            </Button>
+                                Create account
+                            </AuthSubmitButton>
                         </div>
 
-                        <p className="text-right text-sm text-muted-foreground">
+                        <p className="text-center text-sm text-muted-foreground sm:text-right">
                             Already have an account?{' '}
                             <TextLink
                                 href={login()}
@@ -182,7 +172,7 @@ export default function Register() {
                         <span className="w-full border-t border-border" />
                     </div>
                     <div className="relative flex justify-center">
-                        <span className="bg-background px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                        <span className="bg-card px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                             or
                         </span>
                     </div>
@@ -195,13 +185,22 @@ export default function Register() {
                         onDisabledClick={() => setNudgeTerms(true)}
                         tabIndex={8}
                     />
+                    {oauth.apple && (
+                        <AppleLoginButton
+                            iconOnly
+                            intent="register"
+                            disabled={!agreedToTerms}
+                            onDisabledClick={() => setNudgeTerms(true)}
+                            tabIndex={9}
+                        />
+                    )}
                     {oauth.linkedin && (
                         <LinkedInLoginButton
                             iconOnly
                             intent="register"
                             disabled={!agreedToTerms}
                             onDisabledClick={() => setNudgeTerms(true)}
-                            tabIndex={9}
+                            tabIndex={10}
                         />
                     )}
                 </div>

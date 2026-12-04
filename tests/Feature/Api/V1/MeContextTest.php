@@ -111,3 +111,14 @@ it('answers the tenant app with a payment required status when there is no plan'
         ->assertStatus(402)
         ->assertJsonPath('error', 'subscription_required');
 });
+
+/** The phone's footer shows the same release as the web app's. */
+it('reports the app version shared with the web footer', function () {
+    config(['app.version' => '2']);
+    [$user] = apiContext();
+
+    $this->withHeaders(apiHeaders($user))
+        ->getJson(route('api.v1.me'))
+        ->assertSuccessful()
+        ->assertJsonPath('app_version', '2');
+});

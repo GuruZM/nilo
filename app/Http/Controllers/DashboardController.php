@@ -4,8 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\CreditNote;
 use App\Models\Currency;
+use App\Models\DeliveryNote;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
+use App\Models\PurchaseOrder;
+use App\Models\Quotation;
+use App\Models\Supplier;
+use App\Models\User;
 use App\Services\CurrencyRollup;
 use App\Services\OutstandingBalance;
 use Illuminate\Http\Request;
@@ -40,6 +47,7 @@ class DashboardController extends Controller
                 'calendar' => [],
                 'top_clients' => [],
                 'fx' => null,
+                'modules' => $this->moduleCounts($user, null),
             ]);
         }
 
@@ -314,6 +322,36 @@ class DashboardController extends Controller
             ],
             'calendar' => $calendar,
             'top_clients' => $topClients,
+            'modules' => $this->moduleCounts($user, $companyId),
         ]);
+    }
+
+    /**
+     * Headline counts for the dashboard's module tiles. Document keys are the
+     * register's URL slug, so the page can pair each count with its nav entry.
+     *
+     * @return array{companies: int, clients: int, suppliers: int, documents: array<string, int>}
+     */
+    private function moduleCounts(User $user, ?int $companyId): array
+    {
+        $documentModels = [
+            'invoices' => Invoice::class,
+            'quotations' => Quotation::class,
+            'receipts' => InvoicePayment::class,
+            'credit-notes' => CreditNote::class,
+            'delivery-notes' => DeliveryNote::class,
+            'purchase-orders' => PurchaseOrder::class,
+        ];
+
+        $countFor = fn (string $model): int => $companyId
+            ? $model::query()->where('company_id', $companyId)->count()
+            : 0;
+
+        return [
+            'companies' => $user->companies()->count(),
+            'clients' => $countFor(Client::class),
+            'suppliers' => $countFor(Supplier::class),
+            'documents' => array_map($countFor, $documentModels),
+        ];
     }
 }

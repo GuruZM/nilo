@@ -21,28 +21,33 @@ test('app sidebar renders main, settings, and admin navigation sections', functi
         ->toContain("href: '/admin/plans'")
         ->toContain("title: 'Payments'")
         ->toContain("title: 'Inquiries'")
-        ->toContain('<NavMain items={mainNavItems} label="Menu" />')
-        // Settings is a collapsible row now, so it labels itself rather than
+        // One navigator takes every section, so drilling into a group replaces
+        // the whole rail rather than unfolding inside one block.
+        ->toContain('<NavMain sections={navSections} />')
+        ->toContain("{ label: 'Menu', items: mainNavItems },")
+        // Settings is a single pill now, so it labels itself rather than
         // heading a group of its own.
-        ->toContain('<NavMain items={settingsNavItems} />')
-        ->not->toContain('label="Settings"')
-        ->toContain('<NavMain items={adminNavItems} label="Admin" />');
+        ->toContain('{ items: settingsNavItems },')
+        ->not->toContain("label: 'Settings'")
+        ->toContain("{ label: 'Admin', items: adminNavItems }");
 
     expect($sidebar)
         // Menu and Settings are suppressed while viewing an /admin page.
+        ->toContain('const navSections: NavSection[] = inAdminMode')
         ->toContain('{!inAdminMode && (')
         ->toContain('const isAdminPath = (url: string): boolean => {')
         ->toContain("path === '/admin' || path.startsWith('/admin/')")
         ->toContain('const inAdminMode = isAdmin && isAdminPath(page.url);')
         // Admin mode is per-page, so the tenant rail returns outside /admin.
         ->toContain("const canReturnToApp = subscription?.status === 'active';")
-        ->toContain('<NavMain items={backToAppNavItems} label="App" />');
+        ->toContain("[{ label: 'App', items: backToAppNavItems }]");
 
     expect($navMain)
-        ->toContain('function NavItemNode({')
-        ->toContain('<Collapsible')
-        ->toContain('<CollapsibleContent')
-        ->toContain('{label}');
+        ->toContain('export function NavMain({ sections }: { sections: NavSection[] })')
+        ->toContain('function NavPill({')
+        ->toContain('{section.label}')
+        // Drill-in, not fold-out: no collapsible primitives remain.
+        ->not->toContain('<Collapsible');
 
     expect($routes)
         ->toContain("Route::get('/settings/quotation-templates', [InvoiceTemplateController::class, 'quotationIndex']);")
@@ -69,9 +74,13 @@ test('every v1 document type is reachable from the Documents group and suppliers
         ->toContain('Factory,');
 
     // Substring assertions cannot express nesting, so slice the Documents group
-    // out of the file and assert against that region alone. The group runs from
-    // its own title to the next top-level entry, Clients.
+    // out of the file and assert against that region alone: the array the
+    // Documents pill opens into.
     $documentsGroup = documentsNavGroup($sidebar);
+
+    expect($sidebar)->toMatch(
+        "/title: 'Documents',\s*href: '#',\s*icon: Files,\s*items: documentNavItems,/"
+    );
 
     expect($documentsGroup)
         ->toContain("href: '/invoices'")
@@ -115,47 +124,28 @@ test('settings collapse behind a single dropdown row instead of a permanent bloc
         ->toContain('href: editAppearance()')
         ->toContain('href: editProfile()');
 
-    // Landing on a settings page has to open the fold, or the active row would
-    // be hidden inside a closed group. The rail is an accordion, so the fold is
-    // controlled: it follows the page until the user first toggles a group.
+    // Landing on a settings page has to open the rail at that level, or the
+    // active pill would be hidden behind the group that holds it.
     expect(file_get_contents(__DIR__.'/../../resources/js/components/nav-main.tsx'))
-        ->toContain('const isOpen = openPath ? isPrefixOf(path, openPath) : isActive;')
-        ->toContain('open={isOpen}');
+        ->toContain('const activeTrail = (items: NavItem[], currentPath: string): NavItem[] => {')
+        ->toContain('activeTrail(');
 });
 
-test('the dropdown animates open and closed and respects reduced motion', function () {
+test('drilling into a group slides the level in and respects reduced motion', function () {
     $navMain = file_get_contents(__DIR__.'/../../resources/js/components/nav-main.tsx');
-    $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
 
     expect($navMain)
-        ->toContain('data-[state=open]:animate-collapsible-down')
-        ->toContain('data-[state=closed]:animate-collapsible-up')
-        // Without this the rows spill out of the box the height keyframe draws.
-        ->toContain("'overflow-hidden',")
+        // Forward slides in from the right, back from the left, so the motion
+        // says which way the user went.
+        ->toContain("direction === 'forward' && 'slide-in-from-right-6'")
+        ->toContain("direction === 'back' && 'slide-in-from-left-6'")
+        // A fresh page load opens at its level without animating.
+        ->toContain("direction && 'duration-200 ease-out animate-in fade-in-0'")
         ->toContain('motion-reduce:animate-none')
-        // The panel is the only thing that moves. Rows do not stagger, slide,
-        // or fade in on top of it - see the keyframe comment in app.css.
-        ->not->toContain('animate-in')
-        ->not->toContain('slide-in-from')
-        ->not->toContain('animationDelay');
-
-    expect($css)
-        ->toContain('--animate-collapsible-down:')
-        ->toContain('--animate-collapsible-up:')
-        ->toContain('@keyframes collapsible-down {')
-        ->toContain('@keyframes collapsible-up {')
-        // Radix publishes the measured height; the keyframe has to read it
-        // rather than animate to `auto`, which does not interpolate.
-        ->toContain('height: var(--radix-collapsible-content-height);');
-
-    // Short enough to read as the panel simply being there, and the fold never
-    // fades from nothing. Both are what keeps the movement quiet.
-    preg_match('/--animate-collapsible-down: collapsible-down (\d+)ms/', $css, $down);
-    preg_match('/--animate-collapsible-up: collapsible-up (\d+)ms/', $css, $up);
-
-    expect((int) $down[1])->toBeLessThanOrEqual(150);
-    expect((int) $up[1])->toBeLessThanOrEqual((int) $down[1]);
-    expect($css)->toContain('opacity: 0.85;')->not->toContain('opacity: 0;');
+        // Without this the incoming level spills past the panel as it slides.
+        ->toContain('<SidebarGroup className="overflow-hidden')
+        // Each level states its way back.
+        ->toContain('aria-label={`Back to ${parentTitle}`}');
 });
 
 /** The `settingsNavItems` array, from its declaration to the next one. */
@@ -170,11 +160,14 @@ function settingsNavGroup(string $sidebar): string
     return substr($sidebar, $start, $end - $start);
 }
 
-/** The `Documents` entry of `mainNavItems`, from its title to the next entry. */
+/**
+ * The `documentNavItems` array the Documents group opens into, from its
+ * declaration to `mainNavItems`, which then refers to it by name.
+ */
 function documentsNavGroup(string $sidebar): string
 {
-    $start = strpos($sidebar, "title: 'Documents'");
-    $end = strpos($sidebar, "title: 'Clients'", $start);
+    $start = strpos($sidebar, 'export const documentNavItems');
+    $end = strpos($sidebar, 'const mainNavItems', $start);
 
     expect($start)->not->toBeFalse();
     expect($end)->not->toBeFalse();

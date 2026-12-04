@@ -5,6 +5,8 @@ use App\Models\Company;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 
 beforeEach(function () {
     Currency::query()->updateOrCreate(['code' => 'ZMW'], [
@@ -130,4 +132,26 @@ it('returns zeroes rather than failing for a company with nothing on it', functi
     $response->assertSuccessful()->assertJsonPath('counts.invoices', 0);
 
     expect((float) $response->json('money.outstanding'))->toBe(0.00);
+});
+
+/** The phone's Suppliers poster shows these, scoped to the active company. */
+it('counts suppliers and purchase orders for the active company only', function () {
+    [$user] = apiContext();
+
+    $supplier = Supplier::create(['company_id' => $user->current_company_id, 'name' => 'Ours']);
+    Supplier::create(['company_id' => $user->current_company_id, 'name' => 'Also ours']);
+
+    $elsewhere = Company::create(['owner_id' => $user->id, 'name' => 'Elsewhere', 'slug' => 'elsewhere']);
+    Supplier::create(['company_id' => $elsewhere->id, 'name' => 'Not ours']);
+
+    PurchaseOrder::factory()->create([
+        'company_id' => $user->current_company_id,
+        'supplier_id' => $supplier->id,
+    ]);
+
+    $this->withHeaders(apiHeaders($user))
+        ->getJson(route('api.v1.dashboard'))
+        ->assertSuccessful()
+        ->assertJsonPath('counts.suppliers', 2)
+        ->assertJsonPath('counts.purchase_orders', 1);
 });

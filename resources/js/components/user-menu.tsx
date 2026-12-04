@@ -39,7 +39,14 @@ function Avatar({ user, className }: { user: User; className?: string }) {
  * Account chip for the floating top bar — same borderless dropdown language as
  * the workspace switchers rather than the stock menu chrome.
  */
-export function UserMenu({ user }: { user: User }) {
+export function UserMenu({
+    user,
+    onDark = false,
+}: {
+    user: User;
+    /** On the navy top bar: white, bolder name and a translucent hover. */
+    onDark?: boolean;
+}) {
     const cleanup = useMobileNavigation();
 
     const handleLogout = () => {
@@ -60,18 +67,30 @@ export function UserMenu({ user }: { user: User }) {
                     className={cn(
                         'flex items-center gap-2 rounded-full py-1 pr-2 pl-1 transition',
                         'focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-none',
-                        open
-                            ? 'bg-muted dark:bg-white/10'
-                            : 'hover:bg-muted dark:hover:bg-white/5',
+                        onDark
+                            ? open
+                                ? 'bg-white/15'
+                                : 'hover:bg-white/10'
+                            : open
+                              ? 'bg-muted dark:bg-white/10'
+                              : 'hover:bg-muted dark:hover:bg-white/5',
                     )}
                 >
                     <Avatar user={user} className="h-8 w-8" />
-                    <span className="hidden max-w-[140px] truncate text-[13px] font-medium text-foreground sm:block">
+                    <span
+                        className={cn(
+                            'hidden max-w-[140px] truncate text-[13px] sm:block',
+                            onDark
+                                ? 'font-semibold text-white'
+                                : 'font-medium text-foreground',
+                        )}
+                    >
                         {user.name}
                     </span>
                     <ChevronDown
                         className={cn(
-                            'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                            'h-4 w-4 shrink-0 transition-transform duration-200',
+                            onDark ? 'text-white/80' : 'text-muted-foreground',
                             open && 'rotate-180',
                         )}
                     />

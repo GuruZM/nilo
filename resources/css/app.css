@@ -14,6 +14,19 @@
 
     --animate-shimmer: shimmer 3s linear infinite;
 
+    /* A small sideways nudge, for hints that a row scrolls. */
+    --animate-nudge: nudge 1.4s ease-in-out infinite;
+
+    @keyframes nudge {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        50% {
+            transform: translateX(4px);
+        }
+    }
+
     @keyframes shimmer {
         from {
             background-position: 200% 0;
@@ -58,18 +71,24 @@
         }
     }
 
-    --color-brand-50: #eef5fb;
-    --color-brand-100: #d8e7f5;
-    --color-brand-200: #b3cfe9;
-    --color-brand-300: #7fadd8;
-    --color-brand-400: #4a86c2;
-    --color-brand-500: #1a5f9e;
-    --color-brand-600: #00417d;
-    --color-brand-700: #003463;
-    --color-brand-800: #00284d;
-    --color-brand-900: #001d3a;
-    --color-brand-950: #001226;
-    --color-brand: var(--color-brand-600);
+    /*
+     * Resonantt palette (resonantt.com): 50/100 are its pale surfaces, 300 its
+     * sky highlight, 500 its royal blue, 600 its mid blue and 900 its navy ink.
+     * The steps between are interpolated.
+     */
+    --color-brand-50: #eef2f8;
+    --color-brand-100: #e6ecf5;
+    --color-brand-200: #c4d6fb;
+    --color-brand-300: #8db4ff;
+    --color-brand-400: #4f86f0;
+    --color-brand-500: #1a56db;
+    --color-brand-600: #1a4b8c;
+    --color-brand-700: #153c70;
+    --color-brand-800: #102c53;
+    --color-brand-900: #0b1d38;
+    --color-brand-950: #07142a;
+    /* Primary actions are navy ink, as on resonantt.com. */
+    --color-brand: var(--color-brand-900);
     --color-brand-foreground: #ffffff;
 
     --radius-lg: var(--radius);
@@ -125,24 +144,24 @@
 
 :root {
     --background: oklch(1 0 0);
-    --canvas: oklch(0.968 0.004 264);
-    --foreground: oklch(0.145 0 0);
+    --canvas: #f3f6fb;
+    --foreground: #0b1d38;
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: #0b1d38;
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: var(--color-brand-600);
+    --popover-foreground: #0b1d38;
+    --primary: var(--color-brand-900);
     --primary-foreground: #ffffff;
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --secondary: #eef2f8;
+    --secondary-foreground: #0b1d38;
+    --muted: #eef2f8;
+    --muted-foreground: #4a5a73;
+    --accent: #eef2f8;
+    --accent-foreground: #0b1d38;
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
+    --border: #dfe4ec;
+    --input: #dfe4ec;
     --ring: var(--color-brand-400);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
@@ -151,48 +170,49 @@
     --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
     --sidebar: oklch(1 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: var(--color-brand-600);
+    --sidebar-foreground: #0b1d38;
+    --sidebar-primary: var(--color-brand-900);
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: var(--color-brand-50);
     --sidebar-accent-foreground: var(--color-brand-700);
-    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-border: #dfe4ec;
     --sidebar-ring: var(--color-brand-400);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --canvas: oklch(0.115 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
+    /* Navy surfaces, like resonantt.com's dark bands; the canvas stays darker than cards. */
+    --background: #0b1d38;
+    --canvas: #06101f;
+    --foreground: #f4f7fb;
+    --card: #0b1d38;
+    --card-foreground: #f4f7fb;
+    --popover: #0f2445;
+    --popover-foreground: #f4f7fb;
     --primary: var(--color-brand-500);
     --primary-foreground: #ffffff;
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --secondary: #13294a;
+    --secondary-foreground: #f4f7fb;
+    --muted: #13294a;
+    --muted-foreground: #a7b4c9;
+    --accent: #13294a;
+    --accent-foreground: #f4f7fb;
     --destructive: oklch(0.396 0.141 25.723);
     --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
+    --border: #1f3352;
+    --input: #1f3352;
     --ring: var(--color-brand-400);
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);
     --chart-4: oklch(0.627 0.265 303.9);
     --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar: #0b1d38;
+    --sidebar-foreground: #f4f7fb;
     --sidebar-primary: var(--color-brand-400);
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: var(--color-brand-700);
     --sidebar-accent-foreground: var(--color-brand-100);
-    --sidebar-border: oklch(0.269 0 0);
+    --sidebar-border: #1f3352;
     --sidebar-ring: var(--color-brand-400);
 }
 

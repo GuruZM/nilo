@@ -3,6 +3,7 @@
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Invoice;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -128,4 +129,83 @@ test('dashboard renders without a company and omits the removed props', function
             ->where('company', null)
             ->missing('recent_invoices')
         );
+});
+
+test('dashboard counts each module for the tiles', function () {
+    $user = User::factory()->withSubscription()->create();
+
+    $company = Company::create([
+        'owner_id' => $user->id,
+        'name' => 'Acme Co',
+        'slug' => 'acme-co',
+    ]);
+    $otherCompany = Company::create([
+        'owner_id' => $user->id,
+        'name' => 'Other Co',
+        'slug' => 'other-co',
+    ]);
+
+    foreach ([$company, $otherCompany] as $owned) {
+        $user->companies()->attach($owned->id, [
+            'is_owner' => true,
+            'status' => 'active',
+        ]);
+    }
+    $user->forceFill(['current_company_id' => $company->id])->save();
+
+    $client = Client::create(['company_id' => $company->id, 'name' => 'Client One']);
+    Client::create(['company_id' => $company->id, 'name' => 'Client Two']);
+    $otherClient = Client::create(['company_id' => $otherCompany->id, 'name' => 'Elsewhere']);
+
+    Supplier::create(['company_id' => $company->id, 'name' => 'Supplier One']);
+
+    foreach ([$client, $client, $otherClient] as $index => $billed) {
+        Invoice::create([
+            'company_id' => $billed->company_id,
+            'client_id' => $billed->id,
+            'issue_date' => Carbon::today(),
+            'currency_code' => 'ZMW',
+            'total' => 100 * ($index + 1),
+            'status' => 'pending',
+        ]);
+    }
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard')
+            ->where('modules.companies', 2)
+            ->where('modules.clients', 2)
+            ->where('modules.suppliers', 1)
+            ->where('modules.documents.invoices', 2)
+            ->where('modules.documents.quotations', 0)
+            ->where('modules.documents.receipts', 0)
+            ->where('modules.documents.credit-notes', 0)
+            ->where('modules.documents.delivery-notes', 0)
+            ->where('modules.documents.purchase-orders', 0)
+        );
+});
+
+test('dashboard module counts are zero without a company', function () {
+    $user = User::factory()->withSubscription()->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('modules.companies', 0)
+            ->where('modules.clients', 0)
+            ->where('modules.suppliers', 0)
+            ->where('modules.documents.invoices', 0)
+        );
+});
+
+test('every page is told the app version for the footer', function () {
+    config(['app.version' => '2']);
+
+    $this->actingAs(User::factory()->withSubscription()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('appVersion', '2'));
 });

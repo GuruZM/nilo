@@ -1,4 +1,4 @@
-import AuthLayoutTemplate from '@/layouts/auth/auth-split-layout';
+import AuthLayoutTemplate from '@/layouts/auth/auth-cinema-layout';
 
 export default function AuthLayout({
     children,

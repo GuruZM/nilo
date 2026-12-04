@@ -8,6 +8,8 @@ use App\Http\Resources\Api\V1\InvoiceListResource;
 use App\Models\Client;
 use App\Models\Currency;
 use App\Models\Invoice;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Services\CurrencyRollup;
 use App\Services\OutstandingBalance;
 use Illuminate\Http\JsonResponse;
@@ -68,6 +70,8 @@ class DashboardController extends Controller
                 'outstanding' => (clone $base)->outstanding()->count(),
                 'overdue' => (clone $overdue)->count(),
                 'clients' => Client::query()->where('company_id', $companyId)->count(),
+                'suppliers' => Supplier::query()->where('company_id', $companyId)->count(),
+                'purchase_orders' => PurchaseOrder::query()->where('company_id', $companyId)->count(),
             ],
             'money' => [
                 /** Revenue collected: what was billed on invoices now settled. */

@@ -6,6 +6,8 @@ export type {
     CouponQuote,
     NavGroup,
     NavItem,
+    NotificationFeed,
+    NotificationItem,
     Plan,
     PlanData,
     SharedData,

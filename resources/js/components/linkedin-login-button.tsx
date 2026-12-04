@@ -59,7 +59,7 @@ export default function LinkedInLoginButton({
                 aria-busy={loading}
                 title={label}
                 className={cn(
-                    'inline-flex size-12 items-center justify-center rounded-xl border border-border bg-white shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-[0.99] dark:border-input dark:bg-white/[0.04] dark:hover:bg-white/[0.08]',
+                    'inline-flex size-11 items-center justify-center rounded-full border border-border bg-white shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-[0.99] dark:border-input dark:bg-white/[0.04] dark:hover:bg-white/[0.08]',
                     (disabled || loading) && 'cursor-not-allowed opacity-50',
                 )}
             >
@@ -76,7 +76,7 @@ export default function LinkedInLoginButton({
             aria-disabled={disabled || loading}
             aria-busy={loading}
             className={cn(
-                'inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 text-[15px] font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-[0.99] dark:border-input dark:bg-white/[0.04] dark:text-foreground dark:hover:bg-white/[0.08]',
+                'inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-border bg-white px-4 text-[15px] font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-[0.99] dark:border-input dark:bg-white/[0.04] dark:text-foreground dark:hover:bg-white/[0.08]',
                 (disabled || loading) && 'cursor-not-allowed opacity-50',
             )}
         >

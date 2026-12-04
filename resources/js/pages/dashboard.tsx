@@ -1,15 +1,25 @@
 // resources/js/Pages/Dashboard.tsx
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import {
     AlertTriangle,
+    BarChart3,
+    Building2,
     CalendarDays,
     ChevronLeft,
     ChevronRight,
+    ChevronsRight,
     Clock3,
+    Coins,
+    Factory,
+    Files,
     PieChart as PieChartIcon,
+    Plus,
+    Settings,
+    ShoppingCart,
     TrendingUp,
     Users,
     Wallet,
+    X,
 } from 'lucide-react';
 import * as React from 'react';
 import {
@@ -28,6 +38,11 @@ import {
     YAxis,
 } from 'recharts';
 
+import {
+    documentNavItems,
+    settingsSectionItems,
+} from '@/components/app-sidebar';
+import { resolveHref } from '@/components/nav-main';
 import AppLayout from '@/layouts/app-layout';
 import { toast } from '@/lib/toast';
 import { dashboard } from '@/routes';
@@ -47,7 +62,6 @@ import {
     InitialsAvatar,
     Panel,
     PanelHeader,
-    pillButtonClass,
     Ring,
     SoftTile,
     StatTile,
@@ -108,6 +122,14 @@ type CalendarEvent = {
     url: string;
 };
 
+type ModuleCounts = {
+    companies: number;
+    clients: number;
+    suppliers: number;
+    /** Keyed by each register's URL slug, e.g. `credit-notes`. */
+    documents: Record<string, number>;
+};
+
 type TopClient = {
     client_id: number;
     name: string;
@@ -119,9 +141,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 // Paid = deep brand blue, Pending = light brand blue (matches the hero palette)
-const PIE_COLORS = ['#00417d', '#7fadd8'];
-const CHART_PAID = '#00417d';
-const CHART_PENDING = '#7fadd8';
+const PIE_COLORS = ['#1a56db', '#8db4ff'];
+const CHART_PAID = '#1a56db';
+const CHART_PENDING = '#8db4ff';
 const STAT_AMBER = '#d97706';
 const STAT_ROSE = '#e11d48';
 
@@ -181,9 +203,11 @@ export default function Dashboard() {
             calendar: CalendarEvent[];
             top_clients: TopClient[];
             fx: FxMeta | null;
+            modules: ModuleCounts | null;
         }
     >();
-    const { company, stats, charts, calendar, top_clients, fx } = page.props;
+    const { company, stats, charts, calendar, top_clients, fx, modules } =
+        page.props;
 
     // Show the welcome toast after a user verifies their email.
     React.useEffect(() => {
@@ -319,103 +343,571 @@ export default function Dashboard() {
         return eventsByDate.get(selectedDay) ?? [];
     }, [selectedDay, eventsByDate]);
 
+    const [openModule, setOpenModule] = useRemember<ModuleKey | null>(
+        null,
+        'dashboard-open-module',
+    );
+
+    const documentTotal = Object.values(modules?.documents ?? {}).reduce(
+        (sum, count) => sum + count,
+        0,
+    );
+
+    const tiles: ModuleTileSpec[] = [
+        {
+            key: 'insights',
+            title: 'Insights',
+            icon: BarChart3,
+            badge: money(stats?.pending_revenue ?? 0),
+        },
+        {
+            key: 'documents',
+            title: 'Documents',
+            icon: Files,
+            badge: documentTotal.toLocaleString(),
+        },
+        {
+            key: 'clients',
+            title: 'Clients',
+            icon: Users,
+            badge: (modules?.clients ?? 0).toLocaleString(),
+        },
+        {
+            key: 'suppliers',
+            title: 'Suppliers',
+            icon: Factory,
+            badge: (modules?.suppliers ?? 0).toLocaleString(),
+        },
+        {
+            key: 'companies',
+            title: 'Companies',
+            icon: Building2,
+            badge: (modules?.companies ?? 0).toLocaleString(),
+        },
+        {
+            key: 'settings',
+            title: 'Settings',
+            icon: Settings,
+        },
+    ];
+
+    const openTile = tiles.find((tile) => tile.key === openModule) ?? null;
+
+    /**
+     * On a phone the posters run off the right edge. The hint shows only while
+     * there is more row to reveal, so it disappears on wide screens and once
+     * the user has swiped to the end.
+     */
+    const posterRowRef = React.useRef<HTMLDivElement>(null);
+    const [showSwipeHint, setShowSwipeHint] = React.useState(false);
+
+    const updateSwipeHint = React.useCallback(() => {
+        const row = posterRowRef.current;
+
+        if (!row) {
+            return;
+        }
+
+        setShowSwipeHint(
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 8,
+        );
+    }, []);
+
+    React.useEffect(() => {
+        updateSwipeHint();
+        window.addEventListener('resize', updateSwipeHint);
+
+        return () => window.removeEventListener('resize', updateSwipeHint);
+    }, [updateSwipeHint]);
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Dashboard" />
 
             {/*
-                At lg+ the whole dashboard is pinned to one viewport height so
-                nothing scrolls. The chrome above is fixed at 88px: 16px of
-                AppContent margin plus the 72px header (mt-2 + h-16). py-6 is
-                inside this box, not added to it. Below lg this falls back to
-                normal document flow and the page scrolls as usual.
+                The dashboard opens as a banner and a shelf of module posters,
+                nothing else. Tapping a poster unfolds its options and figures
+                underneath, so the charts come into view only for someone who
+                asked for them.
              */}
-            <div className="flex w-full flex-col gap-4 py-3 lg:h-[calc(100svh-88px)] lg:overflow-hidden">
-                <DashboardHeader company={company} />
+            <div className="flex w-full flex-col gap-6 pb-3">
+                <DashboardHero company={company} stats={stats} money={money} />
 
-                <StatsGrid
-                    stats={stats}
-                    money={money}
-                    statSeries={charts?.stat_series}
-                />
-
-                <FxNote fx={fx} />
-
-                <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
-                    <div className="flex flex-col gap-4 lg:col-span-7 lg:min-h-0">
-                        <PaidPendingCard
-                            paidPendingPie={paidPendingPie}
-                            stats={stats}
-                            money={money}
-                            moneyText={moneyText}
-                        />
-
-                        <MonthlyTrendCard
-                            monthlyTrend={monthlyTrend}
-                            moneyText={moneyText}
-                        />
+                <section aria-label="Modules" className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3 px-1">
+                        <h2 className="text-lg font-semibold tracking-tight md:text-xl">
+                            Your workspace
+                        </h2>
+                        {showSwipeHint ? (
+                            <span
+                                aria-hidden
+                                className="inline-flex h-7 items-center gap-1 rounded-full bg-card px-3 text-xs font-medium text-muted-foreground shadow-[0_1px_2px_0_rgb(11_29_56/0.04),0_8px_20px_-14px_rgb(11_29_56/0.25)] duration-200 animate-in fade-in-0 dark:shadow-none dark:ring-1 dark:ring-white/10"
+                            >
+                                Swipe
+                                <ChevronsRight className="size-3.5 motion-safe:animate-nudge" />
+                            </span>
+                        ) : null}
                     </div>
-
-                    {/*
-                        Top clients takes a fixed slice off the top and scrolls
-                        internally; the calendar claims whatever height is left.
-                     */}
-                    <div className="flex flex-col gap-4 lg:col-span-5 lg:min-h-0 lg:gap-3">
-                        <TopClientsCard
-                            topClients={top_clients ?? []}
-                            money={money}
-                        />
-
-                        <CalendarCard
-                            calMonth={calMonth}
-                            goMonth={goMonth}
-                            monthDays={monthDays}
-                            eventsByDate={eventsByDate}
-                            selectedDay={selectedDay}
-                            setSelectedDay={setSelectedDay}
-                            selectedEvents={selectedEvents}
-                            money={money}
-                            todayIso={todayIso}
-                        />
+                    <div
+                        ref={posterRowRef}
+                        onScroll={updateSwipeHint}
+                        className="-mx-1 -mb-5 flex snap-x snap-mandatory scroll-px-1 gap-3 overflow-x-auto px-1 pt-2 pb-8 [scrollbar-width:none] md:snap-none md:gap-4"
+                    >
+                        {tiles.map((tile) => (
+                            <ModulePoster
+                                key={tile.key}
+                                tile={tile}
+                                isOpen={tile.key === openModule}
+                                onToggle={() =>
+                                    setOpenModule(
+                                        tile.key === openModule
+                                            ? null
+                                            : tile.key,
+                                    )
+                                }
+                            />
+                        ))}
                     </div>
-                </div>
+                </section>
+
+                {openTile ? (
+                    <ModuleDetail
+                        tile={openTile}
+                        onClose={() => setOpenModule(null)}
+                    >
+                        {openTile.key === 'insights' ? (
+                            <div className="flex flex-col gap-4">
+                                <StatsGrid
+                                    stats={stats}
+                                    money={money}
+                                    statSeries={charts?.stat_series}
+                                />
+
+                                <FxNote fx={fx} />
+
+                                <div className="grid grid-cols-1 gap-4 lg:h-[560px] lg:grid-cols-12">
+                                    <div className="flex flex-col gap-4 lg:col-span-7 lg:min-h-0">
+                                        <PaidPendingCard
+                                            paidPendingPie={paidPendingPie}
+                                            stats={stats}
+                                            money={money}
+                                            moneyText={moneyText}
+                                        />
+
+                                        <MonthlyTrendCard
+                                            monthlyTrend={monthlyTrend}
+                                            moneyText={moneyText}
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col lg:col-span-5 lg:min-h-0">
+                                        <CalendarCard
+                                            calMonth={calMonth}
+                                            goMonth={goMonth}
+                                            monthDays={monthDays}
+                                            eventsByDate={eventsByDate}
+                                            selectedDay={selectedDay}
+                                            setSelectedDay={setSelectedDay}
+                                            selectedEvents={selectedEvents}
+                                            money={money}
+                                            todayIso={todayIso}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        ) : null}
+
+                        {openTile.key === 'documents' ? (
+                            <DocumentsDetail counts={modules?.documents} />
+                        ) : null}
+
+                        {openTile.key === 'clients' ? (
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                                <OptionsPanel
+                                    stacked
+                                    className="lg:col-span-5 lg:self-start"
+                                    options={[
+                                        {
+                                            title: 'All clients',
+                                            href: '/clients',
+                                            icon: Users,
+                                            count: modules?.clients ?? 0,
+                                        },
+                                        {
+                                            title: 'Add a client',
+                                            href: '/clients/create',
+                                            icon: Plus,
+                                        },
+                                    ]}
+                                />
+                                <TopClientsCard
+                                    className="lg:col-span-7"
+                                    topClients={top_clients ?? []}
+                                    money={money}
+                                />
+                            </div>
+                        ) : null}
+
+                        {openTile.key === 'suppliers' ? (
+                            <OptionsPanel
+                                options={[
+                                    {
+                                        title: 'All suppliers',
+                                        href: '/suppliers',
+                                        icon: Factory,
+                                        count: modules?.suppliers ?? 0,
+                                    },
+                                    {
+                                        title: 'Purchase orders',
+                                        href: '/purchase-orders',
+                                        icon: ShoppingCart,
+                                        count:
+                                            modules?.documents?.[
+                                                'purchase-orders'
+                                            ] ?? 0,
+                                    },
+                                    {
+                                        title: 'New purchase order',
+                                        href: '/purchase-orders/create',
+                                        icon: Plus,
+                                    },
+                                ]}
+                            />
+                        ) : null}
+
+                        {openTile.key === 'companies' ? (
+                            <OptionsPanel
+                                options={[
+                                    {
+                                        title: company
+                                            ? company.name
+                                            : 'No company yet',
+                                        href: '/companies',
+                                        icon: Building2,
+                                        badge: company ? 'Active' : undefined,
+                                    },
+                                    {
+                                        title: 'All companies',
+                                        href: '/companies',
+                                        icon: Building2,
+                                        count: modules?.companies ?? 0,
+                                    },
+                                    {
+                                        title: 'Currencies',
+                                        href: '/settings/currencies',
+                                        icon: Coins,
+                                    },
+                                ]}
+                            />
+                        ) : null}
+
+                        {openTile.key === 'settings' ? (
+                            <OptionsPanel
+                                options={settingsSectionItems.map((item) => ({
+                                    title: item.title,
+                                    href: resolveHref(item.href),
+                                    icon: item.icon ?? Settings,
+                                }))}
+                            />
+                        ) : null}
+                    </ModuleDetail>
+                ) : null}
             </div>
         </AppLayout>
     );
 }
 
 /* -----------------------------------------
-   Header
+   Hero
 ------------------------------------------ */
-function DashboardHeader({
+const heroPillClass =
+    'inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none';
+
+/**
+ * The top of the dashboard: the navy band that carries the top bar down, with
+ * a white panel laid over its lower edge holding the company, the three
+ * figures that matter most, and the everyday actions. The greeting lives in
+ * the footer.
+ */
+function DashboardHero({
     company,
+    stats,
+    money,
 }: {
     company: { id: number; name: string } | null;
+    stats: DashboardStats | null;
+    money: (n: number, code?: string) => React.ReactNode;
+}) {
+    const figures = [
+        { label: 'Outstanding', value: stats?.pending_revenue ?? 0 },
+        { label: 'Overdue', value: stats?.overdue_revenue ?? 0 },
+        { label: 'Paid', value: stats?.paid_revenue ?? 0 },
+    ];
+
+    return (
+        <section className="relative pt-1">
+            <div
+                aria-hidden
+                className="absolute top-0 right-[calc(var(--page-gutter)*-1)] left-[calc(var(--page-gutter)*-1)] h-1/2 rounded-b-[2rem] bg-brand-900"
+            />
+            <div className="relative rounded-3xl bg-card text-card-foreground shadow-[0_1px_2px_0_rgb(11_29_56/0.04),0_16px_36px_-18px_rgb(11_29_56/0.28)] dark:shadow-none dark:ring-1 dark:ring-white/10">
+                <div className="flex flex-col gap-5 p-5 sm:p-7">
+                    <h1 className="text-2xl leading-tight font-extrabold tracking-tight text-balance sm:text-3xl">
+                        {company?.name ?? 'Dashboard'}
+                    </h1>
+
+                    <dl className="flex flex-wrap gap-x-8 gap-y-3">
+                        {figures.map((figure) => (
+                            <div key={figure.label}>
+                                <dt className="text-xs text-muted-foreground">
+                                    {figure.label}
+                                </dt>
+                                <dd className="text-lg font-semibold tabular-nums sm:text-xl">
+                                    {money(figure.value)}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                            href="/invoices/create"
+                            className={cn(
+                                heroPillClass,
+                                'bg-brand text-brand-foreground shadow-[0_6px_16px_-6px_rgb(11_29_56/0.45)] hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400',
+                            )}
+                        >
+                            <Plus aria-hidden className="size-3.5" />
+                            New invoice
+                        </Link>
+                        <Link
+                            href="/quotations/create"
+                            className={cn(
+                                heroPillClass,
+                                'bg-brand-50 text-brand-900 hover:bg-brand-100 dark:bg-white/10 dark:text-white dark:hover:bg-white/15',
+                            )}
+                        >
+                            New quotation
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/* -----------------------------------------
+   Module posters
+------------------------------------------ */
+type ModuleKey =
+    | 'insights'
+    | 'documents'
+    | 'clients'
+    | 'suppliers'
+    | 'companies'
+    | 'settings';
+
+type ModuleTileSpec = {
+    key: ModuleKey;
+    title: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    /** A count or figure flagged on the poster, like a box-set's episode count. */
+    badge?: React.ReactNode;
+};
+
+/**
+ * A module as a navy card: its icon in white beside the name, with the count
+ * under the name. Cards share out the row and lift forward on hover; the open
+ * one turns the secondary orange, with navy text so it stays legible.
+ */
+function ModulePoster({
+    tile,
+    isOpen,
+    onToggle,
+}: {
+    tile: ModuleTileSpec;
+    isOpen: boolean;
+    onToggle: () => void;
 }) {
     return (
-        // The page title lives in the breadcrumb up in the app header, so it is
-        // deliberately not repeated here.
-        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="sr-only">Dashboard</h1>
-
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {company ? (
-                    <Chip interactive={false} className="normal-case">
-                        {company.name}
-                    </Chip>
-                ) : null}
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={isOpen}
+            aria-controls="dashboard-module-detail"
+            className="group max-w-56 min-w-36 shrink-0 grow basis-0 cursor-pointer snap-start rounded-2xl text-left focus-visible:outline-none"
+        >
+            <div
+                className={cn(
+                    'dark relative flex h-20 items-center gap-3 overflow-hidden rounded-2xl px-4 text-foreground ring-1',
+                    'transition duration-300 ease-out will-change-transform group-hover:shadow-lg group-hover:shadow-black/40 motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]',
+                    isOpen
+                        ? 'bg-orange-400 shadow-lg shadow-orange-900/25 ring-orange-300'
+                        : 'bg-brand-900 ring-white/10 group-hover:ring-white/30 group-focus-visible:ring-2 group-focus-visible:ring-white',
+                )}
+            >
+                <tile.icon
+                    aria-hidden
+                    strokeWidth={1.5}
+                    className={cn(
+                        'size-6 shrink-0',
+                        isOpen ? 'text-brand-900' : 'text-white',
+                    )}
+                />
+                <div className="min-w-0">
+                    <p
+                        className={cn(
+                            'truncate text-sm leading-tight font-bold tracking-tight',
+                            isOpen ? 'text-brand-900' : 'text-white',
+                        )}
+                    >
+                        {tile.title}
+                    </p>
+                    {tile.badge !== undefined ? (
+                        <p
+                            className={cn(
+                                'mt-0.5 truncate text-xs tabular-nums',
+                                isOpen ? 'text-brand-900/75' : 'text-white/70',
+                            )}
+                        >
+                            {tile.badge}
+                        </p>
+                    ) : null}
+                </div>
             </div>
-
-            <div className="flex items-center gap-2">
-                <Link
-                    href="/invoices/create"
-                    className={pillButtonClass('solid')}
-                >
-                    Create invoice
-                </Link>
-            </div>
-        </div>
+        </button>
     );
+}
+
+/** The unfolded area under the tiles: a heading row, then the module's own content. */
+function ModuleDetail({
+    tile,
+    onClose,
+    children,
+}: {
+    tile: ModuleTileSpec;
+    onClose: () => void;
+    children: React.ReactNode;
+}) {
+    const ref = React.useRef<HTMLElement>(null);
+
+    // On a phone the tiles fill the screen, so bring the opened section up.
+    React.useEffect(() => {
+        ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, [tile.key]);
+
+    return (
+        <section
+            ref={ref}
+            key={tile.key}
+            id="dashboard-module-detail"
+            aria-label={tile.title}
+            className="flex scroll-mt-24 flex-col gap-3 duration-200 ease-out animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
+        >
+            <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="text-base font-semibold">{tile.title}</h2>
+                <IconButton label={`Close ${tile.title}`} onClick={onClose}>
+                    <X className="h-4 w-4" />
+                </IconButton>
+            </div>
+            {children}
+        </section>
+    );
+}
+
+type ModuleOption = {
+    title: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    count?: number;
+    badge?: string;
+    /** Secondary "new" action shown as a round plus beside the option. */
+    createHref?: string;
+};
+
+function OptionsPanel({
+    options,
+    className,
+    stacked = false,
+}: {
+    options: ModuleOption[];
+    className?: string;
+    /** One option per row, for panels that share their row with another card. */
+    stacked?: boolean;
+}) {
+    return (
+        <Panel className={className}>
+            <ul
+                className={cn(
+                    'grid grid-cols-1 gap-2',
+                    !stacked && 'sm:grid-cols-2 lg:grid-cols-3',
+                )}
+            >
+                {options.map((option) => (
+                    <li key={option.title} className="flex items-center gap-2">
+                        <Link
+                            href={option.href}
+                            prefetch
+                            className="group flex min-w-0 flex-1 items-center gap-3 rounded-full bg-muted/50 py-2 pr-4 pl-2 transition-colors hover:bg-brand-50 dark:bg-white/5 dark:hover:bg-brand-500/15"
+                        >
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-card text-brand-600 dark:bg-white/10 dark:text-brand-300">
+                                <option.icon className="h-4 w-4" />
+                            </span>
+                            <span className="flex-1 truncate text-sm font-medium">
+                                {option.title}
+                            </span>
+                            {option.badge ? (
+                                <Chip interactive={false}>{option.badge}</Chip>
+                            ) : null}
+                            {option.count !== undefined ? (
+                                <span className="text-sm font-semibold text-muted-foreground tabular-nums group-hover:text-brand-700 dark:group-hover:text-brand-200">
+                                    {option.count.toLocaleString()}
+                                </span>
+                            ) : null}
+                        </Link>
+                        {option.createHref ? (
+                            <Link
+                                href={option.createHref}
+                                aria-label={`New ${option.title}`}
+                                title={`New ${option.title}`}
+                                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted/50 text-muted-foreground transition-colors hover:bg-brand-600 hover:text-white dark:bg-white/5"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </Link>
+                        ) : null}
+                    </li>
+                ))}
+            </ul>
+        </Panel>
+    );
+}
+
+/** Registers that can be raised from scratch; delivery notes come off an invoice. */
+const DOCUMENT_CREATE_SLUGS = new Set([
+    'invoices',
+    'quotations',
+    'receipts',
+    'credit-notes',
+    'purchase-orders',
+]);
+
+function DocumentsDetail({ counts }: { counts?: Record<string, number> }) {
+    const options: ModuleOption[] = documentNavItems.map((item) => {
+        const href = resolveHref(item.href);
+        const slug = href.replace(/^\//, '');
+
+        return {
+            title: item.title,
+            href,
+            icon: item.icon ?? Files,
+            count: counts?.[slug] ?? 0,
+            createHref: DOCUMENT_CREATE_SLUGS.has(slug)
+                ? `${href}/create`
+                : undefined,
+        };
+    });
+
+    return <OptionsPanel options={options} />;
 }
 
 /* -----------------------------------------
@@ -831,20 +1323,22 @@ function DayDetailsDialog({
 }
 
 /* -----------------------------------------
-   Top Clients Card (fills its column)
+   Top Clients Card
 ------------------------------------------ */
 function TopClientsCard({
     topClients,
     money,
+    className,
 }: {
     topClients: TopClient[];
     money: (n: number, code?: string) => React.ReactNode;
+    className?: string;
 }) {
     return (
-        <Panel className="flex flex-col lg:h-[140px] lg:shrink-0">
+        <Panel className={cn('flex flex-col', className)}>
             <PanelHeader icon={Users} title="Top clients (pending)" />
 
-            <div className="max-h-[260px] space-y-1.5 overflow-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1">
+            <div className="max-h-[260px] space-y-1.5 overflow-auto pr-1">
                 {topClients.length ? (
                     topClients.map((c) => (
                         <Link

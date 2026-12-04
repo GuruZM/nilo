@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import * as React from 'react';
 
 /** Brand blues with the red accent, plus two warm notes to lift the burst. */
-const COLORS = ['#00417d', '#1a4b8c', '#ff5757', '#f59e0b', '#10b981'];
+const COLORS = ['#1a56db', '#8db4ff', '#ff5757', '#f59e0b', '#10b981'];
 
 interface ConfettiBurstProps {
     /** Fires the burst once when this becomes true. */

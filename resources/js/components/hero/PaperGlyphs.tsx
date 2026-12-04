@@ -95,7 +95,7 @@ export function CheckedDocument({ className }: GlyphProps) {
                 strokeWidth="4"
                 strokeLinecap="round"
             />
-            <circle cx="104" cy="132" r="22" fill="#7fadd8" />
+            <circle cx="104" cy="132" r="22" fill="#8db4ff" />
             <path
                 d="m94 132 7 7 14-14"
                 fill="none"

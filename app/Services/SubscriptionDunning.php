@@ -6,6 +6,7 @@ use App\Enums\SubscriptionReminder;
 use App\Models\Subscription;
 use App\Notifications\SubscriptionPaused;
 use App\Notifications\SubscriptionPaymentDue;
+use App\Services\Billing\StoreSubscriptions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -133,6 +134,12 @@ class SubscriptionDunning
         return Subscription::query()
             ->where('status', 'active')
             ->whereNotNull('ends_at')
+            // App Store and Play renewals are collected by the store and
+            // mirrored by StoreSubscriptions; chasing them by email would ask
+            // the customer to pay twice.
+            ->where(fn (Builder $query) => $query
+                ->whereNull('payment_method')
+                ->orWhereNotIn('payment_method', StoreSubscriptions::METHODS))
             ->whereDoesntHave('user.payments', fn (Builder $query) => $query->where('status', 'pending'));
     }
 

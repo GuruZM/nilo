@@ -15,6 +15,8 @@ interface PasskeyLoginButtonProps {
      * straight from the email field without pressing anything.
      */
     autofill?: boolean;
+    /** Renders as a small circular icon button, matching the other provider buttons. */
+    iconOnly?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export default function PasskeyLoginButton({
     hint = 'Use your face, fingerprint or device PIN',
     tabIndex,
     autofill = false,
+    iconOnly = false,
 }: PasskeyLoginButtonProps) {
     /**
      * Owned here rather than read from the hook's `isLoading`, which is shared
@@ -65,6 +68,31 @@ export default function PasskeyLoginButton({
         }
     };
 
+    if (iconOnly) {
+        return (
+            <button
+                type="button"
+                onClick={handleClick}
+                tabIndex={tabIndex}
+                disabled={verifying}
+                aria-busy={verifying}
+                aria-label={label}
+                title={label}
+                data-test="passkey-login-button"
+                className={cn(
+                    'inline-flex size-11 items-center justify-center rounded-full border border-border bg-white shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-[0.99] dark:border-input dark:bg-white/[0.04] dark:hover:bg-white/[0.08]',
+                    verifying && 'cursor-not-allowed opacity-50',
+                )}
+            >
+                {verifying ? (
+                    <NiloSpinner size={22} />
+                ) : (
+                    <Fingerprint className="size-5 text-muted-foreground" />
+                )}
+            </button>
+        );
+    }
+
     return (
         <div className="flex w-full flex-col gap-2">
             <button
@@ -75,19 +103,13 @@ export default function PasskeyLoginButton({
                 aria-busy={verifying}
                 data-test="passkey-login-button"
                 className={cn(
-                    'group relative isolate flex h-14 w-full items-center gap-3.5 overflow-hidden rounded-2xl border border-brand/15 bg-gradient-to-br from-brand-50 via-white to-brand-50/50 px-3.5 text-left shadow-sm transition-all duration-200 outline-none hover:-translate-y-px hover:border-brand/30 hover:shadow-lg hover:shadow-brand-900/10 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0 active:scale-[0.995] dark:border-white/10 dark:from-brand-950/60 dark:via-white/[0.03] dark:to-brand-950/30 dark:hover:border-brand-400/30 dark:hover:shadow-black/30',
+                    'group relative isolate flex h-14 w-full items-center gap-3.5 overflow-hidden rounded-full bg-brand-50 pr-4 pl-2.5 text-left transition-colors duration-200 outline-none hover:bg-brand-100 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-card active:scale-[0.995] dark:bg-white/5 dark:hover:bg-white/10',
                     verifying && 'pointer-events-none opacity-70',
                 )}
             >
-                {/* A sheen that sweeps across on hover, so the recommended path feels alive next to the plain provider buttons. */}
-                <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 -left-full z-10 w-1/2 skew-x-12 bg-gradient-to-r from-transparent via-white/50 to-transparent transition-all duration-700 ease-out group-hover:left-full dark:via-white/10"
-                />
-
                 {verifying ? (
                     <>
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 dark:bg-white/10">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/10 dark:bg-white/10">
                             <NiloSpinner size={20} />
                         </span>
                         <span className="text-[15px] font-semibold text-foreground">
@@ -96,7 +118,7 @@ export default function PasskeyLoginButton({
                     </>
                 ) : (
                     <>
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm shadow-brand-900/30 transition-transform duration-200 group-hover:scale-105">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-900 text-white transition-transform duration-200 group-hover:scale-105 dark:bg-brand-500">
                             <Fingerprint className="size-[18px]" />
                         </span>
                         <span className="flex min-w-0 flex-col">

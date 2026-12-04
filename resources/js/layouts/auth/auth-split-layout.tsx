@@ -5,6 +5,13 @@ import { Link } from '@inertiajs/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { type PropsWithChildren } from 'react';
 
+const legalLinks = [
+    { label: 'Terms', href: '/terms' },
+    { label: 'Privacy', href: '/privacy' },
+    { label: 'Plans', href: '/#pricing' },
+    { label: 'Support', href: '/#contact' },
+] as const;
+
 interface AuthLayoutProps {
     title?: string;
     description?: string;
@@ -70,59 +77,70 @@ export default function AuthSplitLayout({
                         By Resonantt
                     </span>
                     <nav className="flex items-center gap-4" aria-label="Legal">
-                        <a
-                            href="/terms"
-                            className="transition-colors hover:text-white"
-                        >
-                            Terms
-                        </a>
-                        <a
-                            href="/privacy"
-                            className="transition-colors hover:text-white"
-                        >
-                            Privacy
-                        </a>
-                        <a
-                            href="/#pricing"
-                            className="transition-colors hover:text-white"
-                        >
-                            Plans
-                        </a>
-                        <a
-                            href="/#contact"
-                            className="transition-colors hover:text-white"
-                        >
-                            Support
-                        </a>
+                        {legalLinks.map(({ label, href }) => (
+                            <a
+                                key={href}
+                                href={href}
+                                className="transition-colors hover:text-white"
+                            >
+                                {label}
+                            </a>
+                        ))}
                     </nav>
                 </div>
             </div>
 
             {/* Form panel */}
             <div className="relative flex flex-col overflow-hidden bg-background">
-                {/* Abstract corner shapes */}
+                {/* Abstract corner shapes; below lg they would collide with the compact header and footer */}
                 <div
                     aria-hidden
-                    className="pointer-events-none absolute top-0 right-0 h-28 w-28 rounded-bl-[3.5rem] bg-orange-400/60"
+                    className="pointer-events-none absolute top-0 right-0 hidden h-28 w-28 rounded-bl-[3.5rem] bg-orange-400/60 lg:block"
                 />
                 <div
                     aria-hidden
-                    className="pointer-events-none absolute right-0 bottom-0 h-24 w-24 rounded-tl-full bg-orange-400/60"
+                    className="pointer-events-none absolute right-0 bottom-0 hidden h-24 w-24 rounded-tl-full bg-orange-400/60 lg:block"
                 />
 
-                <div className="relative z-10 flex items-center bg-gradient-to-r from-brand-800 to-brand-900 p-6 lg:hidden">
-                    <Link href={home()} aria-label="Nilo home">
-                        <AppLogoIcon className="h-5 w-auto brightness-0 invert" />
-                    </Link>
-                </div>
-
-                <div className="relative z-10 flex flex-1 items-center justify-center px-6 py-10 sm:px-12 sm:py-12 xl:px-16">
+                {/* Compact brand header, standing in for the brand panel below lg */}
+                <div className="relative z-10 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-brand-700 via-brand-900 to-brand-950 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 text-white shadow-xl shadow-brand-950/25 sm:px-12 lg:hidden">
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute top-0 right-0 size-16 rounded-bl-[2rem] bg-orange-400/90"
+                    />
+                    <div className="relative mx-auto w-full max-w-md">
+                        <Link
+                            href={home()}
+                            aria-label="Nilo home"
+                            className="block w-fit"
+                        >
+                            <AppLogoIcon className="h-5 w-auto brightness-0 invert" />
+                        </Link>
+                    </div>
                     <motion.div
                         {...fadeUp(0)}
-                        className="flex w-full max-w-md flex-col gap-8"
+                        className="relative mx-auto mt-7 flex w-full max-w-md flex-col gap-3"
+                    >
+                        <p className="text-[1.75rem] leading-tight font-bold tracking-tight">
+                            Good{' '}
+                            <span className="animate-shimmer bg-[linear-gradient(110deg,#ffffff,45%,rgba(255,255,255,0.55),55%,#ffffff)] bg-[length:200%_100%] bg-clip-text text-transparent">
+                                {period}
+                            </span>
+                            ,
+                        </p>
+                        <p className="max-w-xs border-l-2 border-orange-400 pl-3 text-sm leading-snug text-brand-100/80">
+                            {tagline}
+                        </p>
+                    </motion.div>
+                </div>
+
+                <div className="relative z-10 flex flex-1 justify-center px-6 pt-8 pb-10 sm:items-center sm:px-12 sm:py-12 xl:px-16">
+                    <motion.div
+                        {...fadeUp(reducedMotion ? 0 : 0.08)}
+                        className="flex w-full max-w-md flex-col gap-6 sm:gap-8"
                     >
                         <div className="flex flex-col gap-2">
-                            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+                            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                                 {title}
                             </h1>
                             {description && (
@@ -134,6 +152,29 @@ export default function AuthSplitLayout({
                         {children}
                     </motion.div>
                 </div>
+
+                <footer className="relative z-10 flex flex-col items-center gap-3 border-t border-border/60 px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-xs text-muted-foreground sm:flex-row sm:justify-between sm:px-12 lg:hidden">
+                    <span className="inline-flex items-center gap-2">
+                        <span className="inline-flex size-6 items-center justify-center rounded-md bg-brand-900 p-1">
+                            <ResonanttLogo className="h-full w-auto" />
+                        </span>
+                        By Resonantt
+                    </span>
+                    <nav
+                        className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
+                        aria-label="Legal"
+                    >
+                        {legalLinks.map(({ label, href }) => (
+                            <a
+                                key={href}
+                                href={href}
+                                className="py-1 transition-colors hover:text-foreground"
+                            >
+                                {label}
+                            </a>
+                        ))}
+                    </nav>
+                </footer>
             </div>
         </div>
     );
