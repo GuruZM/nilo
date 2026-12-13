@@ -123,6 +123,13 @@ class InvoiceController extends Controller
     {
         $this->guardCompany($request, $invoice);
 
+        if ($invoice->status === 'draft') {
+            return response()->json([
+                'message' => 'Issue this draft before sending it.',
+                'error' => 'draft_not_issued',
+            ], 422);
+        }
+
         $result = $this->sender->handle($invoice);
 
         if (! $result['sent']) {
