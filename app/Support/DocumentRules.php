@@ -41,7 +41,12 @@ class DocumentRules
 
             'has_delivery_note' => ['required', 'boolean'],
 
-            'status' => ['required', 'string', Rule::in(['pending', 'paid'])],
+            /**
+             * `draft` is for invoices prepared for someone to approve, such as
+             * those an agent token writes. A draft is not owed money until it
+             * is issued as `pending`, so it stays out of the outstanding totals.
+             */
+            'status' => ['required', 'string', Rule::in(['draft', 'pending', 'paid'])],
 
             'is_recurring' => ['required', 'boolean'],
             'recurrence_frequency' => ['nullable', 'string', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
