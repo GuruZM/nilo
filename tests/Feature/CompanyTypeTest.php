@@ -17,6 +17,7 @@ test('creating a company persists the chosen business type', function () {
             'name' => 'Acme Traders',
             'type' => CompanyType::Products->value,
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -43,6 +44,7 @@ test('creating a company rejects an unknown business type', function () {
             'name' => 'Bad Type Co',
             'type' => 'manufacturing',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasErrors('type');
 
@@ -75,6 +77,7 @@ test('a member can change the business type of their company', function () {
             'name' => $company->name,
             'type' => CompanyType::Products->value,
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -95,6 +98,7 @@ test('updating a company rejects an unknown business type', function () {
             'name' => $company->name,
             'type' => 'manufacturing',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasErrors('type');
 

@@ -119,19 +119,16 @@ it('clears the pointer as soon as the named field is fixed', function () {
         ->toContain('}, [form.data, clientEmail, blockedField, step]);');
 });
 
-/** `Number('')` is 0, so a cleared rate used to go out as a deliberate 0%. */
-it('points at a missing tax rate in every priced document wizard', function (string $module) {
-    $page = file_get_contents(__DIR__."/../../resources/js/pages/{$module}/Create.tsx");
-
-    expect($page)
-        ->toContain("taxRateRequired && form.data.tax_percent === ''")
-        ->toContain("field: 'tax_percent'")
-        ->toContain('id="field-tax_percent"')
-        ->toContain('numberOrEmpty(');
-})->with(['Invoices', 'Quotations', 'CreditNotes', 'PurchaseOrders']);
-
 it('leaves the end date of a quotation for the person to pick', function () {
     expect(quotationCreatePage())
         ->toContain("valid_until: ''")
         ->toContain('if (!form.data.valid_until) {');
 });
+
+/** The rate is the company's, or the credited invoice's. Never typed here. */
+it('takes the tax rate from the company instead of asking on each document', function (string $module) {
+    expect(file_get_contents(__DIR__."/../../resources/js/pages/{$module}/Create.tsx"))
+        ->toContain('taxPercent')
+        ->not->toContain('DEFAULT_TAX_PERCENT')
+        ->not->toContain('form.data.tax_percent');
+})->with(['Invoices', 'Quotations', 'CreditNotes']);

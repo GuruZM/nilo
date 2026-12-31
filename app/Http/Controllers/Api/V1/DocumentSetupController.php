@@ -43,8 +43,8 @@ class DocumentSetupController extends Controller
      * if not.
      *
      * `action_href` in each blocker is a web path. Mobile clients should branch
-     * on the blocker's `key` — `company`, `template`, `client`, `currency` —
-     * and route to their own screens.
+     * on the blocker's `key` — `company`, `tax_registration`, `template`,
+     * `client`, `currency` — and route to their own screens.
      */
     public function prerequisites(Request $request): JsonResponse
     {

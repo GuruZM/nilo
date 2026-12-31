@@ -10,7 +10,6 @@ import {
     type ItemColumn,
     type LineItemDraft,
 } from '@/lib/item-columns';
-import { numberOrEmpty } from '@/lib/money';
 import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -141,9 +140,6 @@ const CREATABLE_STATUSES: QuotationStatus[] = ['draft', 'sent'];
 /** What is blocking a step, and the field to point the hand at. */
 type StepIssue = { field: string | null; message: string };
 
-/** Standard VAT rate; editable per quotation on the review step. */
-const DEFAULT_TAX_PERCENT = 16;
-
 /** A4 at 96dpi, the size the printed/downloaded quotation actually uses. */
 const A4_WIDTH_PX = 794;
 const A4_HEIGHT_PX = 1123;
@@ -158,7 +154,8 @@ export default function QuotationsCreate({
     templates,
     defaultCurrencyCode,
     currencies,
-    taxRateRequired = false,
+    taxPercent = 0,
+    taxRegistered = true,
     hasActiveCompany = true,
     limitNotice = null,
 }: {
@@ -166,8 +163,10 @@ export default function QuotationsCreate({
     templates: Template[];
     defaultCurrencyCode: string;
     currencies?: { all: Currency[]; current: Currency | null };
-    /** The active company is VAT registered. */
-    taxRateRequired?: boolean;
+    /** The active company's VAT rate, or 0 when it is on turnover tax. */
+    taxPercent?: number;
+    /** The company has chosen VAT or TOT, which decides the tax. */
+    taxRegistered?: boolean;
     hasActiveCompany?: boolean;
     limitNotice?: LimitNotice | null;
 }) {
@@ -176,6 +175,8 @@ export default function QuotationsCreate({
         'templates',
         'prerequisites',
         'hasActiveCompany',
+        'taxPercent',
+        'taxRegistered',
     ]);
 
     const currencyList = currencies?.all ?? [];
@@ -194,6 +195,9 @@ export default function QuotationsCreate({
         activeCurrency?.code ??
         currencyList[0]?.code ??
         '';
+
+    /** Told apart from the rest of the setup, which is hidden until it is done. */
+    const needsTaxRegistration = hasActiveCompany && !taxRegistered;
 
     const [step, setStep] = React.useState<StepKey>('details');
 
@@ -287,9 +291,6 @@ export default function QuotationsCreate({
         /** Overall discount, set on review. */
         quotation_discount: 0,
 
-        /** Whole-quotation tax rate, applied after discounts. */
-        tax_percent: DEFAULT_TAX_PERCENT as number | '',
-
         /** Email the finished quotation to the client. */
         send_to_client: false,
 
@@ -368,7 +369,6 @@ export default function QuotationsCreate({
         }
 
         const quotationDiscount = Number(form.data.quotation_discount || 0);
-        const taxPercent = Number(form.data.tax_percent || 0);
 
         const total = round2(
             Math.max(0, itemsGross - lineDiscount - quotationDiscount),
@@ -387,7 +387,7 @@ export default function QuotationsCreate({
     }, [
         form.data.items,
         form.data.quotation_discount,
-        form.data.tax_percent,
+        taxPercent,
         itemColumns,
     ]);
 
@@ -419,6 +419,14 @@ export default function QuotationsCreate({
             return {
                 field: null,
                 message: 'Add or select a company before creating a quotation.',
+            };
+        }
+
+        if (needsTaxRegistration) {
+            return {
+                field: null,
+                message:
+                    'Choose VAT or TOT for this company under Companies first.',
             };
         }
 
@@ -502,14 +510,6 @@ export default function QuotationsCreate({
                 return {
                     field: 'quotation_discount',
                     message: 'Quotation discount cannot be negative.',
-                };
-            }
-
-            if (taxRateRequired && form.data.tax_percent === '') {
-                return {
-                    field: 'tax_percent',
-                    message:
-                        'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
                 };
             }
 
@@ -683,7 +683,30 @@ export default function QuotationsCreate({
             />
 
             <div className="mx-auto w-full py-3">
-                {!canCreateQuotation && (
+                {needsTaxRegistration && (
+                    <Panel className="mb-4">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <div className="text-sm font-semibold">
+                                    Choose VAT or TOT for this company
+                                </div>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    It decides the tax on every quotation. Edit
+                                    the company to choose, then come back here.
+                                </p>
+                            </div>
+
+                            <Link
+                                href="/companies"
+                                className={pillButtonClass('solid', 'sm')}
+                            >
+                                Edit company
+                            </Link>
+                        </div>
+                    </Panel>
+                )}
+
+                {!canCreateQuotation && !needsTaxRegistration && (
                     <Panel className="mb-4">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
@@ -1379,57 +1402,17 @@ export default function QuotationsCreate({
                                                     />
                                                 </FormField>
 
-                                                <FormField
-                                                    label={
-                                                        taxRateRequired
-                                                            ? 'Tax rate (%) *'
-                                                            : 'Tax rate (%)'
-                                                    }
-                                                >
-                                                    <RequiredHand
-                                                        show={
-                                                            blockedField ===
-                                                            'tax_percent'
-                                                        }
-                                                        message="A tax rate is required."
-                                                    />
-                                                    <Input
-                                                        id="field-tax_percent"
-                                                        className={
-                                                            fieldInputClass
-                                                        }
-                                                        type="number"
-                                                        min={0}
-                                                        max={100}
-                                                        step={0.01}
-                                                        value={
-                                                            form.data
-                                                                .tax_percent
-                                                        }
-                                                        onChange={(e) =>
-                                                            form.setData(
-                                                                'tax_percent',
-                                                                numberOrEmpty(
-                                                                    e.target
-                                                                        .value,
-                                                                ),
-                                                            )
-                                                        }
-                                                    />
+                                                <FormField label="Tax">
+                                                    <div className="text-sm font-medium">
+                                                        {taxPercent > 0
+                                                            ? `VAT at ${taxPercent}%`
+                                                            : 'No VAT'}
+                                                    </div>
                                                     <p className="mt-1 text-xs text-muted-foreground">
-                                                        Item prices already
-                                                        include tax; this rate
-                                                        carves it out.
+                                                        {taxPercent > 0
+                                                            ? 'Set on the company. Item prices already include it.'
+                                                            : 'The company is registered for turnover tax.'}
                                                     </p>
-                                                    {form.errors
-                                                        .tax_percent && (
-                                                        <p className="mt-1 text-sm text-destructive">
-                                                            {
-                                                                form.errors
-                                                                    .tax_percent
-                                                            }
-                                                        </p>
-                                                    )}
                                                 </FormField>
 
                                                 <FormField label="Status">

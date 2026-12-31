@@ -57,7 +57,7 @@ class CreditNoteController extends Controller
     {
         $companyId = $this->companyId($request);
 
-        $data = $request->validate(DocumentRules::creditNote($companyId), DocumentRules::messages());
+        $data = $request->validate(DocumentRules::creditNote($companyId));
 
         $invoice = Invoice::query()
             ->where('id', (int) $data['invoice_id'])
@@ -65,7 +65,7 @@ class CreditNoteController extends Controller
             ->firstOrFail();
 
         /** Checked against the same figure that will be written, not a second one. */
-        $this->headroom->guard($invoice, $this->creator->totals($data)['total'], $data['status']);
+        $this->headroom->guard($invoice, $this->creator->totals($invoice, $data)['total'], $data['status']);
 
         $note = $this->creator->handle($companyId, $request->user(), $invoice, $data);
 

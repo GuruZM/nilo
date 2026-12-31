@@ -75,6 +75,7 @@ it('filters the list by status and by client', function () {
  */
 it('creates an invoice with the same tax-inclusive totals the web app produces', function () {
     [$user, $client, $template] = apiContext();
+    chargeVat($user);
 
     $response = $this->withHeaders(apiHeaders($user))
         ->postJson(route('api.v1.invoices.store'), apiInvoicePayload($client, $template, ['tax_percent' => 16]));

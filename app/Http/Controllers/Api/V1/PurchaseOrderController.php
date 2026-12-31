@@ -52,7 +52,7 @@ class PurchaseOrderController extends Controller
             return $refusal;
         }
 
-        $data = $request->validate(DocumentRules::purchaseOrder($companyId), DocumentRules::messages());
+        $data = $request->validate(DocumentRules::purchaseOrder($companyId));
 
         $order = $this->creator->handle($companyId, $user, $data);
 

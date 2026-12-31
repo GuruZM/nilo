@@ -3,6 +3,7 @@
 namespace App\Services\Documents;
 
 use App\Enums\DocumentType;
+use App\Models\Company;
 use App\Models\Quotation;
 use App\Models\User;
 use App\Support\DocumentNumber;
@@ -24,7 +25,7 @@ class CreateQuotation
         $totals = DocumentTotals::compute(
             $data['items'],
             (float) ($data['quotation_discount'] ?? 0),
-            (float) ($data['tax_percent'] ?? 0),
+            Company::salesTaxPercentFor($companyId),
         );
 
         return DB::transaction(function () use ($companyId, $user, $data, $totals): Quotation {

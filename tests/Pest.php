@@ -302,6 +302,18 @@ function invoiceCreationContext(?string $clientEmail): array
 }
 
 /**
+ * Registers the user's active company for VAT, which is what puts a rate on
+ * its invoices and quotations. Companies from the factory are on turnover tax.
+ */
+function chargeVat(App\Models\User $user, float $rate = 16): void
+{
+    App\Models\Company::query()->whereKey($user->current_company_id)->update([
+        'tax_registration' => 'vat',
+        'vat_rate' => $rate,
+    ]);
+}
+
+/**
  * The quotation equivalent of {@see invoiceCreationContext()} — the template is
  * scoped to the quotation type, which is what the create endpoint requires.
  *

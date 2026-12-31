@@ -219,7 +219,7 @@ class InvoiceController extends Controller
             'notes' => ['nullable', 'string'],
             'terms' => ['nullable', 'string'],
             'invoice_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => DocumentRules::companyTaxPercent($companyId),
             ...DocumentRules::items(),
 
             'embed' => ['nullable', 'boolean'],
@@ -260,7 +260,7 @@ class InvoiceController extends Controller
         $totals = $this->computeTotals(
             $data['items'],
             (float) ($data['invoice_discount'] ?? 0),
-            (float) ($data['tax_percent'] ?? 0),
+            Company::salesTaxPercentFor($companyId),
         );
 
         $items = $totals['items'];
@@ -352,6 +352,7 @@ class InvoiceController extends Controller
                 'templates' => [],
                 'defaultCurrencyCode' => Company::defaultCurrencyCodeFor($companyId, $request->user()?->current_currency_code),
                 'hasActiveCompany' => $prerequisites->hasActiveCompany(),
+                'taxRegistered' => $prerequisites->hasTaxRegistration(),
                 'prerequisites' => $prerequisites->toArray(),
             ]);
         }
@@ -370,7 +371,7 @@ class InvoiceController extends Controller
             'clients' => $clients,
             'templates' => $templates,
             'defaultCurrencyCode' => $activeCurrencyCode,
-            'taxRateRequired' => Company::isVatRegistered($companyId),
+            'taxPercent' => Company::salesTaxPercentFor($companyId),
             'hasActiveCompany' => true,
             'prerequisites' => $prerequisites->toArray(),
             'limitNotice' => $request->session()->get('limit_notice'),
@@ -436,7 +437,7 @@ class InvoiceController extends Controller
         }
 
         try {
-            $data = $request->validate(DocumentRules::invoice($companyId), DocumentRules::messages());
+            $data = $request->validate(DocumentRules::invoice($companyId));
 
             // ✅ Ensure client belongs to active company
             $clientOk = Client::query()

@@ -1,4 +1,3 @@
-import { numberOrEmpty } from '@/lib/money';
 import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -58,6 +57,7 @@ type CreditableInvoice = {
     number: string | null;
     client_name?: string | null;
     currency_code: string;
+    tax_percent: number;
     total: number;
     balance_due: number;
 };
@@ -113,9 +113,6 @@ const CREATABLE_STATUSES: CreditNoteStatus[] = ['draft', 'issued'];
 /** What is blocking a step, and the field to point the hand at. */
 type StepIssue = { field: string | null; message: string };
 
-/** Standard VAT rate; editable per credit note on the review step. */
-const DEFAULT_TAX_PERCENT = 16;
-
 /** Today as `YYYY-MM-DD`, the format the date inputs expect. */
 function todayAsDateInputValue(): string {
     return new Date().toISOString().slice(0, 10);
@@ -125,14 +122,11 @@ export default function CreditNotesCreate({
     invoices,
     defaultCurrencyCode,
     currencies,
-    taxRateRequired = false,
     hasActiveCompany = true,
 }: {
     invoices: CreditableInvoice[];
     defaultCurrencyCode: string;
     currencies?: { all: Currency[]; current: Currency | null };
-    /** The active company is VAT registered. */
-    taxRateRequired?: boolean;
     hasActiveCompany?: boolean;
 }) {
     useFreshProps(['invoices']);
@@ -190,9 +184,6 @@ export default function CreditNotesCreate({
         /** Overall discount, set on review. */
         credit_note_discount: 0,
 
-        /** Whole-note tax rate, applied after discounts. */
-        tax_percent: DEFAULT_TAX_PERCENT as number | '',
-
         items: [
             {
                 description: '',
@@ -227,6 +218,9 @@ export default function CreditNotesCreate({
         [currencyList, currencyCode, activeCurrency],
     );
 
+    /** Fixed by the credited invoice too: a credit takes back what was charged. */
+    const taxPercent = Number(selectedInvoice?.tax_percent ?? 0);
+
     const precision = invoiceCurrency?.precision ?? 2;
 
     const money = (amount: number): React.ReactNode => (
@@ -253,7 +247,6 @@ export default function CreditNotesCreate({
         }
 
         const creditNoteDiscount = Number(form.data.credit_note_discount || 0);
-        const taxPercent = Number(form.data.tax_percent || 0);
 
         const total = round2(
             Math.max(0, itemsGross - lineDiscount - creditNoteDiscount),
@@ -269,11 +262,7 @@ export default function CreditNotesCreate({
             tax: round2(total - subtotal),
             total,
         };
-    }, [
-        form.data.items,
-        form.data.credit_note_discount,
-        form.data.tax_percent,
-    ]);
+    }, [form.data.items, form.data.credit_note_discount, taxPercent]);
 
     /**
      * A credit about to be applied may not exceed what the invoice still owes.
@@ -391,14 +380,6 @@ export default function CreditNotesCreate({
                 return {
                     field: 'credit_note_discount',
                     message: 'A credit note discount cannot be negative.',
-                };
-            }
-
-            if (taxRateRequired && form.data.tax_percent === '') {
-                return {
-                    field: 'tax_percent',
-                    message:
-                        'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
                 };
             }
 
@@ -1130,57 +1111,16 @@ export default function CreditNotesCreate({
                                                     )}
                                                 </FormField>
 
-                                                <FormField
-                                                    label={
-                                                        taxRateRequired
-                                                            ? 'Tax rate (%) *'
-                                                            : 'Tax rate (%)'
-                                                    }
-                                                >
-                                                    <RequiredHand
-                                                        show={
-                                                            blockedField ===
-                                                            'tax_percent'
-                                                        }
-                                                        message="A tax rate is required."
-                                                    />
-                                                    <Input
-                                                        id="field-tax_percent"
-                                                        className={
-                                                            fieldInputClass
-                                                        }
-                                                        type="number"
-                                                        min={0}
-                                                        max={100}
-                                                        step={0.01}
-                                                        value={
-                                                            form.data
-                                                                .tax_percent
-                                                        }
-                                                        onChange={(e) =>
-                                                            form.setData(
-                                                                'tax_percent',
-                                                                numberOrEmpty(
-                                                                    e.target
-                                                                        .value,
-                                                                ),
-                                                            )
-                                                        }
-                                                    />
+                                                <FormField label="Tax">
+                                                    <div className="text-sm font-medium">
+                                                        {taxPercent > 0
+                                                            ? `VAT at ${taxPercent}%`
+                                                            : 'No VAT'}
+                                                    </div>
                                                     <p className="mt-1 text-xs text-muted-foreground">
-                                                        Item prices already
-                                                        include tax; this rate
-                                                        carves it out.
+                                                        The same rate as the
+                                                        invoice being credited.
                                                     </p>
-                                                    {form.errors
-                                                        .tax_percent && (
-                                                        <p className="mt-1 text-sm text-destructive">
-                                                            {
-                                                                form.errors
-                                                                    .tax_percent
-                                                            }
-                                                        </p>
-                                                    )}
                                                 </FormField>
 
                                                 <FormField

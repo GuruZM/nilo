@@ -27,6 +27,10 @@ function createQuotationWith(array $items, float $quotationDiscount, float $taxP
 {
     [$user, $client, $template] = quotationCreationContext('client@example.com');
 
+    if ($taxPercent > 0) {
+        chargeVat($user, $taxPercent);
+    }
+
     $payload = quotationPayload($client, $template, false);
     $payload['items'] = $items;
     $payload['quotation_discount'] = $quotationDiscount;
@@ -102,7 +106,7 @@ it('stores the gross charge on the line item and no per-item tax', function () u
         ->and((float) $item->line_total)->toBe(5000.0);
 });
 
-it('rejects a tax rate outside 0 to 100', function () use ($fiveThousand) {
+it('rejects a tax rate the company does not charge', function () use ($fiveThousand) {
     [$user, $client, $template] = quotationCreationContext('client@example.com');
 
     $payload = quotationPayload($client, $template, false);
@@ -195,6 +199,7 @@ it('previews the same total that creating the quotation produces', function () {
     ];
     $payload['quotation_discount'] = 400;
     $payload['tax_percent'] = 16;
+    chargeVat($user);
 
     $preview = $this->actingAs($user)->post('/quotations/preview', $payload);
     $preview->assertSuccessful();

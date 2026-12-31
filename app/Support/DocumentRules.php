@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\DeliveryNote;
 use App\Models\InvoicePayment;
 use App\Models\PurchaseOrder;
+use Closure;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 
@@ -59,7 +60,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'invoice_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => self::taxPercent($companyId),
+            'tax_percent' => self::companyTaxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -92,7 +93,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'quotation_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => self::taxPercent($companyId),
+            'tax_percent' => self::companyTaxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -125,7 +126,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'credit_note_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => self::taxPercent($companyId),
+            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
 
             ...self::items(),
         ];
@@ -161,7 +162,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'purchase_order_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => self::taxPercent($companyId),
+            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
 
             ...self::items(),
         ];
@@ -269,32 +270,37 @@ class DocumentRules
     }
 
     /**
-     * The document's VAT rate, which a VAT registered company has to state.
+     * The rate on an invoice or quotation belongs to the company, so there is
+     * nothing to submit. A caller that sends one anyway has to agree with it:
+     * saving another rate than the one asked for would change what the document
+     * says about tax without anyone being told.
      *
-     * Checked on the way in because it cannot be checked afterwards: the
-     * column defaults to 0, so once saved a rate nobody gave looks the same as
-     * a deliberate zero-rated one. An explicit 0 is therefore accepted.
-     *
-     * @return array<int, string>
+     * @return array<int, mixed>
      */
-    public static function taxPercent(int $companyId): array
+    public static function companyTaxPercent(int $companyId): array
     {
         return [
-            Company::isVatRegistered($companyId) ? 'required' : 'nullable',
+            'nullable',
             'numeric',
-            'min:0',
-            'max:100',
+            function (string $attribute, mixed $value, Closure $fail) use ($companyId): void {
+                $rate = Company::salesTaxPercentFor($companyId);
+
+                if (is_numeric($value) && abs((float) $value - $rate) > 0.001) {
+                    $fail($rate > 0
+                        ? "This company charges VAT at {$rate}%, which is set under Companies. Leave the tax rate out, or send {$rate}."
+                        : 'This company is registered for turnover tax, so its documents carry no VAT. Leave the tax rate out, or send 0.');
+                }
+            },
         ];
     }
 
     /**
      * @return array<string, string>
      */
-    public static function messages(): array
+    public static function quotationMessages(): array
     {
         return [
             'valid_until.required' => 'Pick the date this quotation is valid until.',
-            'tax_percent.required' => 'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
         ];
     }
 

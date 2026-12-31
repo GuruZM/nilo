@@ -94,9 +94,10 @@ it('stores the line items', function () {
 
 it('carves tax out of the credited amount the same way an invoice does', function () {
     [$user, $invoice] = payableInvoiceContext();
+    $invoice->update(['tax_percent' => 16]);
 
     $payload = creditNotePayload($invoice, 5000);
-    $payload['tax_percent'] = 16;
+    unset($payload['tax_percent']);
 
     $this->actingAs($user)->post('/credit-notes', $payload);
 

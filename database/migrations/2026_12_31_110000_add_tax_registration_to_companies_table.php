@@ -13,11 +13,14 @@ return new class extends Migration
     {
         Schema::table('companies', function (Blueprint $table) {
             /**
-             * Off for every company that already exists. Turning it on makes a
-             * tax rate mandatory on their documents, and only the company
-             * knows whether it is registered.
+             * Null for every company that already exists, because only the
+             * company knows which it is. It is asked before the next new
+             * invoice or quotation; documents already saved are not touched.
              */
-            $table->boolean('vat_registered')->default(false)->after('tpin');
+            $table->string('tax_registration', 10)->nullable()->after('tpin');
+
+            /** Only a VAT registered company has one. */
+            $table->decimal('vat_rate', 5, 2)->nullable()->after('tax_registration');
         });
     }
 
@@ -27,7 +30,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('companies', function (Blueprint $table) {
-            $table->dropColumn('vat_registered');
+            $table->dropColumn(['tax_registration', 'vat_rate']);
         });
     }
 };

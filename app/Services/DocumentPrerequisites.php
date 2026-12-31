@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Client;
+use App\Models\Company;
 use App\Models\Currency;
 use App\Models\InvoiceTemplate;
 
@@ -23,6 +24,15 @@ class DocumentPrerequisites
     public function hasActiveCompany(): bool
     {
         return (bool) $this->companyId;
+    }
+
+    /** Decides what tax the document carries, so nothing can be issued without it. */
+    public function hasTaxRegistration(): bool
+    {
+        return $this->hasActiveCompany() && Company::query()
+            ->whereKey($this->companyId)
+            ->whereNotNull('tax_registration')
+            ->exists();
     }
 
     public function hasTemplates(): bool
@@ -91,6 +101,16 @@ class DocumentPrerequisites
             return $blockers;
         }
 
+        if (! $this->hasTaxRegistration()) {
+            $blockers[] = [
+                'key' => 'tax_registration',
+                'title' => 'Choose VAT or TOT for this company',
+                'description' => "A company is registered for VAT or for turnover tax, and that decides the tax on every {$label}. Edit the company in Nilo on the web to choose.",
+                'action_label' => 'Edit company',
+                'action_href' => '/companies',
+            ];
+        }
+
         if (! $this->hasTemplates()) {
             $blockers[] = [
                 'key' => 'template',
@@ -128,6 +148,7 @@ class DocumentPrerequisites
      * @return array{
      *     can_create: bool,
      *     has_active_company: bool,
+     *     has_tax_registration: bool,
      *     has_templates: bool,
      *     has_clients: bool,
      *     has_currencies: bool,
@@ -141,6 +162,7 @@ class DocumentPrerequisites
         return [
             'can_create' => $blockers === [],
             'has_active_company' => $this->hasActiveCompany(),
+            'has_tax_registration' => $this->hasTaxRegistration(),
             'has_templates' => $this->hasTemplates(),
             'has_clients' => $this->hasClients(),
             'has_currencies' => $this->hasCurrencies(),
