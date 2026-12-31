@@ -204,7 +204,7 @@ class HandleInertiaRequests extends Middleware
                 ? app(NotificationFeed::class)->for($request->user())
                 : null,
 
-            /** A change to Nilo that needs the user, shown in a dialog after sign-in. */
+            /** What changed in Nilo, shown in a dialog after sign-in until it is seen. */
             'systemUpdate' => fn () => app(SystemUpdate::class)->for($request),
 
             'sidebarOpen' => ! $request->hasCookie('sidebar_state')

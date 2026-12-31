@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Notifications\WelcomeVerifyEmail;
+use App\Services\SystemUpdate;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -44,7 +45,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'password',
         'remember_token',
         'apple_refresh_token',
+        'updates_seen',
     ];
+
+    /** Someone who joins today is not told what changed before they came. */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            $user->updates_seen ??= SystemUpdate::latest();
+        });
+    }
 
     /**
      * The social providers this account can sign in with.
