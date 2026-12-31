@@ -7,6 +7,7 @@ import {
     fieldInputClass,
     pillButtonClass,
 } from '@/components/dashboard/primitives';
+import { MoneyInput } from '@/components/money-input';
 import NiloSpinner from '@/components/nilo-spinner';
 import { cn } from '@/lib/utils';
 import { type Plan } from '@/types';
@@ -246,13 +247,10 @@ export function PlanForm({
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <FormField label="Price" htmlFor="price" required>
-                        <input
+                        <MoneyInput
                             id="price"
-                            type="number"
-                            min="0"
-                            step="0.01"
                             value={data.price}
-                            onChange={(e) => setData('price', e.target.value)}
+                            onValueChange={(value) => setData('price', value)}
                             className={fieldInputClass}
                         />
                         {errors.price ? (

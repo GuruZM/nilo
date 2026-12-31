@@ -42,6 +42,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import { Money } from '@/components/money';
+import { MoneyInput } from '@/components/money-input';
 
 // shadcn
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /**
@@ -1129,63 +1131,51 @@ export default function PurchaseOrdersCreate({
                                                                     </FormField>
 
                                                                     <FormField label="Unit price *">
-                                                                        <Input
+                                                                        <MoneyInput
                                                                             className={
                                                                                 fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
                                                                             }
                                                                             value={
                                                                                 it.unit_price
                                                                             }
-                                                                            onChange={(
-                                                                                e,
+                                                                            onValueChange={(
+                                                                                value,
                                                                             ) =>
                                                                                 updateItem(
                                                                                     idx,
                                                                                     'unit_price',
                                                                                     Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
+                                                                                        value,
                                                                                     ),
                                                                                 )
+                                                                            }
+                                                                            precision={
+                                                                                precision
                                                                             }
                                                                         />
                                                                     </FormField>
 
                                                                     <FormField label="Discount">
-                                                                        <Input
+                                                                        <MoneyInput
                                                                             className={
                                                                                 fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
                                                                             }
                                                                             value={
                                                                                 it.discount
                                                                             }
-                                                                            onChange={(
-                                                                                e,
+                                                                            onValueChange={(
+                                                                                value,
                                                                             ) =>
                                                                                 updateItem(
                                                                                     idx,
                                                                                     'discount',
                                                                                     Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
+                                                                                        value,
                                                                                     ),
                                                                                 )
+                                                                            }
+                                                                            precision={
+                                                                                precision
                                                                             }
                                                                         />
                                                                     </FormField>
@@ -1280,27 +1270,24 @@ export default function PurchaseOrdersCreate({
                                                         }
                                                         message="A discount cannot be negative."
                                                     />
-                                                    <Input
+                                                    <MoneyInput
                                                         id="field-purchase_order_discount"
                                                         className={
                                                             fieldInputClass
                                                         }
-                                                        type="number"
-                                                        min={0}
-                                                        step={0.01}
                                                         value={
                                                             form.data
                                                                 .purchase_order_discount
                                                         }
-                                                        onChange={(e) =>
+                                                        onValueChange={(
+                                                            value,
+                                                        ) =>
                                                             form.setData(
                                                                 'purchase_order_discount',
-                                                                Number(
-                                                                    e.target
-                                                                        .value,
-                                                                ),
+                                                                Number(value),
                                                             )
                                                         }
+                                                        precision={precision}
                                                     />
                                                     {form.errors
                                                         .purchase_order_discount && (
@@ -1473,8 +1460,8 @@ export default function PurchaseOrdersCreate({
                                                                                 'text-right tabular-nums',
                                                                             )}
                                                                         >
-                                                                            {qty.toFixed(
-                                                                                precision,
+                                                                            {formatQuantity(
+                                                                                qty,
                                                                             )}
                                                                         </td>
                                                                         <td

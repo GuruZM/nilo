@@ -62,6 +62,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 
+import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Mode = 'create' | 'edit';
@@ -1976,13 +1977,13 @@ function A4PreviewPremium({
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                                 <span>Sub Total</span>
                                 <span className="font-semibold text-foreground">
-                                    K {subtotal.toFixed(2)}
+                                    {sampleMoney(subtotal)}
                                 </span>
                             </div>
                             <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                                 <span>VAT (16%)</span>
                                 <span className="font-semibold text-foreground">
-                                    K {vat.toFixed(2)}
+                                    {sampleMoney(vat)}
                                 </span>
                             </div>
                             <div
@@ -1993,7 +1994,7 @@ function A4PreviewPremium({
                                 }}
                             >
                                 <span>GRAND TOTAL</span>
-                                <span>K {grand.toFixed(2)}</span>
+                                <span>{sampleMoney(grand)}</span>
                             </div>
                         </div>
                     </div>
@@ -2060,8 +2061,11 @@ function A4PreviewPremium({
                                                 </div>
                                             </>
                                         ) : (
-                                            previewCell(c, it, idx, (n) =>
-                                                n.toFixed(2),
+                                            previewCell(
+                                                c,
+                                                it,
+                                                idx,
+                                                formatAmount,
                                             )
                                         )}
                                     </div>
@@ -2228,6 +2232,9 @@ function isNumericColumn(column: ItemColumn): boolean {
     );
 }
 
+/** The sheet's sample totals, in the form the printed one uses. */
+const sampleMoney = (n: number): string => `K ${formatAmount(n)}`;
+
 /** A sample line's value in one of the template's columns (not the description). */
 function previewCell(
     column: ItemColumn,
@@ -2340,8 +2347,6 @@ function A4PreviewMeridian({
     const subtotal = items.reduce((a, b) => a + b.total, 0);
     const vat = subtotal * 0.16;
     const grand = subtotal + vat;
-    const money = (n: number) =>
-        `K ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const showQr =
         settings.visibility.show_qr && settings.content.qr_url.trim() !== '';
@@ -2526,7 +2531,7 @@ function A4PreviewMeridian({
                                     Amount
                                 </div>
                                 <div className="text-xs font-bold">
-                                    {money(grand)}
+                                    {sampleMoney(grand)}
                                 </div>
                             </div>
                         </div>
@@ -2612,7 +2617,7 @@ function A4PreviewMeridian({
                                 >
                                     {c.type === 'description'
                                         ? it.desc
-                                        : previewCell(c, it, idx, money)}
+                                        : previewCell(c, it, idx, sampleMoney)}
                                 </div>
                             ))}
                         </div>
@@ -2621,18 +2626,18 @@ function A4PreviewMeridian({
                         <div className="ml-auto w-1/2 space-y-1.5">
                             <div className="flex justify-between">
                                 <span className="font-semibold">Subtotal</span>
-                                <span>{money(subtotal)}</span>
+                                <span>{sampleMoney(subtotal)}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="font-semibold">VAT (16%)</span>
-                                <span>{money(vat)}</span>
+                                <span>{sampleMoney(vat)}</span>
                             </div>
                             <div
                                 className="flex justify-between border-t pt-2 text-sm font-extrabold"
                                 style={{ color: panel }}
                             >
                                 <span>Total</span>
-                                <span>{money(grand)}</span>
+                                <span>{sampleMoney(grand)}</span>
                             </div>
                         </div>
                     </div>

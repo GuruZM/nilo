@@ -24,8 +24,8 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 
+import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
-import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -282,12 +282,14 @@ export default function ReceiptsIndex({
                     <StatTile
                         title="Total received"
                         value={
-                            totals.received !== null
-                                ? formatMoney(
-                                      totals.received,
-                                      totals.currency ?? 'ZMW',
-                                  )
-                                : '—'
+                            totals.received !== null ? (
+                                <Money
+                                    amount={totals.received}
+                                    code={totals.currency}
+                                />
+                            ) : (
+                                '—'
+                            )
                         }
                         icon={Wallet}
                         sub={
@@ -413,6 +415,7 @@ function ReceiptTable({
                         />
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -516,8 +519,8 @@ function ReceiptRow({
                 {fmtDate(receipt.paid_on)}
             </td>
 
-            <td className={cn(cellClass, 'font-semibold tabular-nums')}>
-                {formatMoney(receipt.amount, receipt.currency_code)}
+            <td className={cn(cellClass, 'text-right font-semibold')}>
+                <Money amount={receipt.amount} code={receipt.currency_code} />
             </td>
 
             <td className={cn(cellClass, 'rounded-r-2xl text-right')}>

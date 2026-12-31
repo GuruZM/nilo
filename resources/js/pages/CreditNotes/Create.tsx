@@ -34,6 +34,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import { Money } from '@/components/money';
+import { MoneyInput } from '@/components/money-input';
 
 // shadcn
 import { Input } from '@/components/ui/input';
@@ -45,6 +46,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { formatAmount, formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /**
@@ -222,6 +224,10 @@ export default function CreditNotesCreate({
     const taxPercent = Number(selectedInvoice?.tax_percent ?? 0);
 
     const precision = invoiceCurrency?.precision ?? 2;
+
+    /** The picker lists invoices in several currencies, each with its own. */
+    const precisionOf = (code: string): number =>
+        currencyList.find((currency) => currency.code === code)?.precision ?? 2;
 
     const money = (amount: number): React.ReactNode => (
         <Money
@@ -605,11 +611,11 @@ export default function CreditNotesCreate({
                                                                             {
                                                                                 i.currency_code
                                                                             }{' '}
-                                                                            {Number(
-                                                                                i.balance_due ??
-                                                                                    0,
-                                                                            ).toFixed(
-                                                                                2,
+                                                                            {formatAmount(
+                                                                                i.balance_due,
+                                                                                precisionOf(
+                                                                                    i.currency_code,
+                                                                                ),
                                                                             )}{' '}
                                                                             due)
                                                                         </SelectItem>
@@ -927,63 +933,51 @@ export default function CreditNotesCreate({
                                                                     </FormField>
 
                                                                     <FormField label="Unit price *">
-                                                                        <Input
+                                                                        <MoneyInput
                                                                             className={
                                                                                 fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
                                                                             }
                                                                             value={
                                                                                 it.unit_price
                                                                             }
-                                                                            onChange={(
-                                                                                e,
+                                                                            onValueChange={(
+                                                                                value,
                                                                             ) =>
                                                                                 updateItem(
                                                                                     idx,
                                                                                     'unit_price',
                                                                                     Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
+                                                                                        value,
                                                                                     ),
                                                                                 )
+                                                                            }
+                                                                            precision={
+                                                                                precision
                                                                             }
                                                                         />
                                                                     </FormField>
 
                                                                     <FormField label="Discount">
-                                                                        <Input
+                                                                        <MoneyInput
                                                                             className={
                                                                                 fieldInputClass
-                                                                            }
-                                                                            type="number"
-                                                                            min={
-                                                                                0
-                                                                            }
-                                                                            step={
-                                                                                0.01
                                                                             }
                                                                             value={
                                                                                 it.discount
                                                                             }
-                                                                            onChange={(
-                                                                                e,
+                                                                            onValueChange={(
+                                                                                value,
                                                                             ) =>
                                                                                 updateItem(
                                                                                     idx,
                                                                                     'discount',
                                                                                     Number(
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
+                                                                                        value,
                                                                                     ),
                                                                                 )
+                                                                            }
+                                                                            precision={
+                                                                                precision
                                                                             }
                                                                         />
                                                                     </FormField>
@@ -1062,7 +1056,7 @@ export default function CreditNotesCreate({
                                                     value={
                                                         balanceDue === null
                                                             ? '—'
-                                                            : `${currencyCode} ${balanceDue.toFixed(precision)}`
+                                                            : money(balanceDue)
                                                     }
                                                 />
                                             </div>
@@ -1078,27 +1072,24 @@ export default function CreditNotesCreate({
                                                         }
                                                         message="A discount cannot be negative."
                                                     />
-                                                    <Input
+                                                    <MoneyInput
                                                         id="field-credit_note_discount"
                                                         className={
                                                             fieldInputClass
                                                         }
-                                                        type="number"
-                                                        min={0}
-                                                        step={0.01}
                                                         value={
                                                             form.data
                                                                 .credit_note_discount
                                                         }
-                                                        onChange={(e) =>
+                                                        onValueChange={(
+                                                            value,
+                                                        ) =>
                                                             form.setData(
                                                                 'credit_note_discount',
-                                                                Number(
-                                                                    e.target
-                                                                        .value,
-                                                                ),
+                                                                Number(value),
                                                             )
                                                         }
+                                                        precision={precision}
                                                     />
                                                     {form.errors
                                                         .credit_note_discount && (
@@ -1263,8 +1254,8 @@ export default function CreditNotesCreate({
                                                                                 'text-right tabular-nums',
                                                                             )}
                                                                         >
-                                                                            {qty.toFixed(
-                                                                                precision,
+                                                                            {formatQuantity(
+                                                                                qty,
                                                                             )}
                                                                         </td>
                                                                         <td
@@ -1370,12 +1361,9 @@ export default function CreditNotesCreate({
                                             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                                             <span>
                                                 This credit is more than the{' '}
-                                                {currencyCode}{' '}
-                                                {(balanceDue ?? 0).toFixed(
-                                                    precision,
-                                                )}{' '}
-                                                still outstanding. Save it as a
-                                                draft, or lower the amount.
+                                                {money(balanceDue ?? 0)} still
+                                                outstanding. Save it as a draft,
+                                                or lower the amount.
                                             </span>
                                         </p>
                                     )}
@@ -1608,7 +1596,13 @@ function Row({
     );
 }
 
-function ReviewField({ label, value }: { label: string; value: string }) {
+function ReviewField({
+    label,
+    value,
+}: {
+    label: string;
+    value: React.ReactNode;
+}) {
     return (
         <SoftTile>
             <div className="text-xs text-muted-foreground">{label}</div>

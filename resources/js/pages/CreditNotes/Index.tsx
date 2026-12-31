@@ -397,6 +397,7 @@ function CreditNoteTable({
                         </th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -478,14 +479,12 @@ function CreditNoteRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(creditNote.total ?? 0)}
-                        code={creditNote.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(creditNote.total ?? 0)}
+                    code={creditNote.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

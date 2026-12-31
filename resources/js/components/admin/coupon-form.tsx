@@ -6,7 +6,9 @@ import {
     fieldInputClass,
     pillButtonClass,
 } from '@/components/dashboard/primitives';
+import { MoneyInput } from '@/components/money-input';
 import NiloSpinner from '@/components/nilo-spinner';
+import { formatMoney, formatPrice } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type Coupon } from '@/types';
 import { Link, useForm } from '@inertiajs/react';
@@ -140,7 +142,7 @@ export function CouponForm({
             price,
         );
 
-        return `${plan.currency_code} ${(price - off).toLocaleString(undefined, { maximumFractionDigits: 2 })} after discount`;
+        return `${formatMoney(price - off, plan.currency_code)} after discount`;
     };
 
     return (
@@ -230,18 +232,29 @@ export function CouponForm({
                         htmlFor="discount_value"
                         required
                     >
-                        <input
-                            id="discount_value"
-                            type="number"
-                            min="0.01"
-                            max={isPercentage ? 100 : undefined}
-                            step="0.01"
-                            value={data.discount_value}
-                            onChange={(e) =>
-                                setData('discount_value', e.target.value)
-                            }
-                            className={fieldInputClass}
-                        />
+                        {isPercentage ? (
+                            <input
+                                id="discount_value"
+                                type="number"
+                                min="0.01"
+                                max={100}
+                                step="0.01"
+                                value={data.discount_value}
+                                onChange={(e) =>
+                                    setData('discount_value', e.target.value)
+                                }
+                                className={fieldInputClass}
+                            />
+                        ) : (
+                            <MoneyInput
+                                id="discount_value"
+                                value={data.discount_value}
+                                onValueChange={(value) =>
+                                    setData('discount_value', value)
+                                }
+                                className={fieldInputClass}
+                            />
+                        )}
                         {isPercentage ? (
                             <p className="text-xs text-muted-foreground">
                                 100 makes the plan free and starts the
@@ -418,10 +431,10 @@ export function CouponForm({
                                             {plan.name}
                                         </span>
                                         <span className="block text-xs text-muted-foreground">
-                                            {plan.currency_code}{' '}
-                                            {parseFloat(
+                                            {formatPrice(
                                                 plan.price,
-                                            ).toLocaleString()}
+                                                plan.currency_code,
+                                            )}
                                             {plan.billing_period === 'yearly'
                                                 ? ' /yr'
                                                 : ' /mo'}

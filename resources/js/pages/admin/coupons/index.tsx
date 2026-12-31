@@ -6,6 +6,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatMoney } from '@/lib/money';
 import { type BreadcrumbItem, type Coupon } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
@@ -22,7 +23,7 @@ const formatDiscount = (coupon: Coupon): string => {
         return `${value}% off`;
     }
 
-    return `${coupon.currency_code} ${value.toLocaleString()} off`;
+    return `${formatMoney(value, coupon.currency_code ?? undefined)} off`;
 };
 
 const formatUsage = (coupon: Coupon): string =>

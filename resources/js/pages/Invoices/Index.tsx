@@ -398,6 +398,7 @@ function InvoiceTable({
                         <th className="px-3 pb-1 font-medium">Invoice</th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -468,14 +469,12 @@ function InvoiceRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(invoice.total ?? 0)}
-                        code={invoice.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(invoice.total ?? 0)}
+                    code={invoice.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

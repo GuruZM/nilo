@@ -429,6 +429,7 @@ function PurchaseOrderTable({
                         <th className="px-3 pb-1 font-medium">Supplier</th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -503,14 +504,12 @@ function PurchaseOrderRow({
                 <span className="truncate">{supplier}</span>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(purchaseOrder.total ?? 0)}
-                        code={purchaseOrder.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(purchaseOrder.total ?? 0)}
+                    code={purchaseOrder.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

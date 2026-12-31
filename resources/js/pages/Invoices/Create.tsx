@@ -39,6 +39,8 @@ import { LineItemFields } from '@/components/documents/line-item-fields';
 import LimitNoticeDialog, {
     type LimitNotice,
 } from '@/components/limit-notice-dialog';
+import { Money, useCurrency } from '@/components/money';
+import { MoneyInput } from '@/components/money-input';
 import NiloSpinner from '@/components/nilo-spinner';
 import RequiredHand from '@/components/required-hand';
 import { useFreshProps } from '@/hooks/use-fresh-props';
@@ -75,6 +77,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Client = {
@@ -346,14 +349,12 @@ export default function InvoicesCreate({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [itemColumns]);
 
-    const precision = React.useMemo(() => {
-        const selected = currencyList.find(
-            (c) => c.code === form.data.currency_code,
-        );
-        return selected?.precision ?? activeCurrency?.precision ?? 2;
-    }, [currencyList, form.data.currency_code, activeCurrency?.precision]);
+    const currency = useCurrency(form.data.currency_code);
+    const precision = currency.precision ?? 2;
 
-    const fmt = (v: number) => (Number.isFinite(v) ? v : 0).toFixed(precision);
+    const money = (amount: number): React.ReactNode => (
+        <Money amount={amount} currency={currency} />
+    );
 
     /**
      * Mirrors InvoiceController::computeTotals so the preview cannot drift.
@@ -1249,6 +1250,9 @@ export default function InvoicesCreate({
 
                                                                 <LineItemFields
                                                                     item={it}
+                                                                    precision={
+                                                                        precision
+                                                                    }
                                                                     columns={
                                                                         itemColumns
                                                                     }
@@ -1357,27 +1361,24 @@ export default function InvoicesCreate({
                                                         }
                                                         message="A discount cannot be negative."
                                                     />
-                                                    <Input
+                                                    <MoneyInput
                                                         id="field-invoice_discount"
                                                         className={
                                                             fieldInputClass
                                                         }
-                                                        type="number"
-                                                        min={0}
-                                                        step={0.01}
                                                         value={
                                                             form.data
                                                                 .invoice_discount
                                                         }
-                                                        onChange={(e) =>
+                                                        onValueChange={(
+                                                            value,
+                                                        ) =>
                                                             form.setData(
                                                                 'invoice_discount',
-                                                                Number(
-                                                                    e.target
-                                                                        .value,
-                                                                ),
+                                                                Number(value),
                                                             )
                                                         }
+                                                        precision={precision}
                                                     />
                                                 </FormField>
 
@@ -1824,17 +1825,17 @@ export default function InvoicesCreate({
                                                                                         </div>
                                                                                     ) : c.type ===
                                                                                       'quantity' ? (
-                                                                                        fmt(
+                                                                                        formatQuantity(
                                                                                             sent.quantity,
                                                                                         )
                                                                                     ) : c.type ===
                                                                                       'unit_price' ? (
-                                                                                        fmt(
+                                                                                        money(
                                                                                             sent.unit_price,
                                                                                         )
                                                                                     ) : c.type ===
                                                                                       'amount' ? (
-                                                                                        fmt(
+                                                                                        money(
                                                                                             line,
                                                                                         )
                                                                                     ) : (
@@ -2034,17 +2035,17 @@ export default function InvoicesCreate({
                                         <Row
                                             label="Items (incl. tax)"
                                             value={computed.itemsGross}
-                                            precision={precision}
+                                            money={money}
                                         />
                                         <Row
                                             label="Line discount"
                                             value={computed.lineDiscount}
-                                            precision={precision}
+                                            money={money}
                                         />
                                         <Row
                                             label="Invoice discount"
                                             value={computed.invoiceDiscount}
-                                            precision={precision}
+                                            money={money}
                                         />
 
                                         <div className="my-2 h-px bg-border/70 dark:bg-white/10" />
@@ -2052,12 +2053,12 @@ export default function InvoicesCreate({
                                         <Row
                                             label="Subtotal (excl. tax)"
                                             value={computed.subtotal}
-                                            precision={precision}
+                                            money={money}
                                         />
                                         <Row
                                             label={`Tax (${computed.taxPercent}%)`}
                                             value={computed.tax}
-                                            precision={precision}
+                                            money={money}
                                         />
 
                                         <div className="my-2 h-px bg-border/70 dark:bg-white/10" />
@@ -2065,7 +2066,7 @@ export default function InvoicesCreate({
                                         <Row
                                             label="Total (incl. tax)"
                                             value={computed.total}
-                                            precision={precision}
+                                            money={money}
                                             strong
                                         />
                                     </SoftTile>
@@ -2147,21 +2148,15 @@ function SectionTitle({
 function Row({
     label,
     value,
-    precision,
+    money,
     strong,
 }: {
     label: string;
     value: number;
-    precision: number;
+    money: (amount: number) => React.ReactNode;
     strong?: boolean;
 }) {
-    return (
-        <TotalRow
-            label={label}
-            value={(Number.isFinite(value) ? value : 0).toFixed(precision)}
-            strong={strong}
-        />
-    );
+    return <TotalRow label={label} value={money(value)} strong={strong} />;
 }
 
 function ReviewField({ label, value }: { label: string; value: string }) {

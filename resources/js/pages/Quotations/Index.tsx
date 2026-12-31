@@ -393,6 +393,7 @@ function QuotationTable({
                         <th className="px-3 pb-1 font-medium">Quotation</th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -463,14 +464,12 @@ function QuotationRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(quotation.total ?? 0)}
-                        code={quotation.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(quotation.total ?? 0)}
+                    code={quotation.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

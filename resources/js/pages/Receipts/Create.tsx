@@ -16,9 +16,10 @@ import {
     fieldInputClass,
     pillButtonClass,
 } from '@/components/dashboard/primitives';
+import { Money, useCurrency } from '@/components/money';
+import { MoneyInput } from '@/components/money-input';
 import { useFreshProps } from '@/hooks/use-fresh-props';
 import AppLayout from '@/layouts/app-layout';
-import { formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types/index.d';
 
 type ReceiptClient = {
@@ -112,6 +113,7 @@ export default function ReceiptsCreate({
         message ? <p className="text-xs text-destructive">{message}</p> : null;
 
     const amount = Number(form.data.amount || 0);
+    const currency = useCurrency(form.data.currency_code);
 
     /**
      * With no clients on file the form below is replaced entirely, so the
@@ -244,16 +246,13 @@ export default function ReceiptsCreate({
                             </FormField>
 
                             <FormField label="Amount" htmlFor="amount" required>
-                                <input
+                                <MoneyInput
                                     id="amount"
-                                    type="number"
-                                    step="0.01"
-                                    min="0.01"
-                                    inputMode="decimal"
                                     className={fieldInputClass}
+                                    precision={currency.precision ?? 2}
                                     value={form.data.amount}
-                                    onChange={(e) =>
-                                        form.setData('amount', e.target.value)
+                                    onValueChange={(value) =>
+                                        form.setData('amount', value)
                                     }
                                 />
                                 {fieldError(form.errors.amount)}
@@ -398,7 +397,7 @@ export default function ReceiptsCreate({
                                 Receipt total
                             </div>
                             <div className="mt-1 text-2xl font-semibold tabular-nums">
-                                {formatMoney(amount, form.data.currency_code)}
+                                <Money amount={amount} currency={currency} />
                             </div>
                         </SoftTile>
 

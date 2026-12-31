@@ -354,7 +354,7 @@ export default function Payment({
                                         <p className="text-xs text-muted-foreground">
                                             Converted from {amount} at{' '}
                                             {charge.rate.toLocaleString(
-                                                undefined,
+                                                'en-US',
                                                 { maximumFractionDigits: 4 },
                                             )}{' '}
                                             {quote.currency_code} per{' '}

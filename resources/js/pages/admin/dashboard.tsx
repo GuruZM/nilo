@@ -7,6 +7,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import {
@@ -64,7 +65,7 @@ export default function Dashboard({
         },
         {
             label: 'Total Revenue',
-            value: `K${Number(stats.confirmedRevenue).toLocaleString()}`,
+            value: formatMoney(stats.confirmedRevenue),
             icon: DollarSign,
             href: '/admin/payments?status=confirmed',
         },

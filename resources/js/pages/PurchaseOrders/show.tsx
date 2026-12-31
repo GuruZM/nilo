@@ -23,6 +23,7 @@ import {
 import { Money } from '@/components/money';
 import SendDocumentButton from '@/components/send-document-button';
 import AppLayout from '@/layouts/app-layout';
+import { formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
 
@@ -317,9 +318,7 @@ export default function PurchaseOrderShow({
                                                     'text-right tabular-nums',
                                                 )}
                                             >
-                                                {Number(item.quantity).toFixed(
-                                                    2,
-                                                )}
+                                                {formatQuantity(item.quantity)}
                                             </td>
                                             <td
                                                 className={cn(

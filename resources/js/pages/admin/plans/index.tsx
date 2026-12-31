@@ -6,6 +6,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatPrice } from '@/lib/money';
 import { type BreadcrumbItem, type Plan } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { CreditCard, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -18,19 +19,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 const formatLimit = (value: number): string =>
     value === -1 ? 'Unlimited' : String(value);
 
-const formatPrice = (plan: Plan): string => {
-    const amount = parseFloat(plan.price);
-
-    if (amount === 0) {
-        return 'Free';
-    }
-
-    return new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency: plan.currency_code,
-        maximumFractionDigits: 0,
-    }).format(amount);
-};
+const planPrice = (plan: Plan): string =>
+    parseFloat(plan.price) === 0
+        ? 'Free'
+        : formatPrice(plan.price, plan.currency_code);
 
 export default function PlansIndex({ plans }: { plans: Plan[] }) {
     const handleDelete = (plan: Plan) => {
@@ -113,7 +105,7 @@ export default function PlansIndex({ plans }: { plans: Plan[] }) {
                                                 </div>
                                             </td>
                                             <td className="py-3 pr-3">
-                                                {formatPrice(plan)}
+                                                {planPrice(plan)}
                                                 <span className="text-xs text-muted-foreground">
                                                     {parseFloat(plan.price) > 0
                                                         ? plan.billing_period ===

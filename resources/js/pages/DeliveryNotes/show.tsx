@@ -24,6 +24,7 @@ import {
 } from '@/components/dashboard/primitives';
 import SendDocumentButton from '@/components/send-document-button';
 import AppLayout from '@/layouts/app-layout';
+import { formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
 
@@ -398,9 +399,7 @@ export default function DeliveryNoteShow({
                                                     'rounded-r-2xl text-right font-semibold tabular-nums',
                                                 )}
                                             >
-                                                {Number(item.quantity).toFixed(
-                                                    2,
-                                                )}
+                                                {formatQuantity(item.quantity)}
                                             </td>
                                         </motion.tr>
                                     ))}

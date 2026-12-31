@@ -12,7 +12,7 @@ import {
 } from '@/components/dashboard/primitives';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, formatPrice } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { Plan, UsageData, type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -270,7 +270,7 @@ export default function Current({
                                         value={
                                             isFree
                                                 ? 'Free'
-                                                : formatMoney(
+                                                : formatPrice(
                                                       plan.price,
                                                       plan.currency_code,
                                                   )
@@ -403,7 +403,7 @@ export default function Current({
                                             <th className="px-3 pb-1 font-medium">
                                                 Plan
                                             </th>
-                                            <th className="px-3 pb-1 font-medium">
+                                            <th className="px-3 pb-1 text-right font-medium">
                                                 Amount
                                             </th>
                                             <th className="px-3 pb-1 font-medium">
@@ -451,9 +451,10 @@ export default function Current({
                                                             '—'}
                                                     </td>
                                                     <td
-                                                        className={
-                                                            tableCellClass
-                                                        }
+                                                        className={cn(
+                                                            tableCellClass,
+                                                            'text-right',
+                                                        )}
                                                     >
                                                         <div className="font-semibold tabular-nums">
                                                             {formatMoney(
