@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Agent tokens: restricted tokens for software that drafts documents for a
- * person to approve. They may read and draft, issue an approved draft and
- * email an issued invoice, and nothing else.
+ * person to approve. They may read, add and edit clients, draft, issue an
+ * approved draft and email an issued invoice, and nothing else.
  */
 beforeEach(function () {
     Currency::query()->updateOrCreate(['code' => 'ZMW'], [
@@ -33,6 +33,83 @@ it('lets an agent token find clients and list invoices', function () {
     $this->withHeaders(agentHeaders($user))
         ->getJson(route('api.v1.invoices.index'))
         ->assertSuccessful();
+});
+
+/* ------------------------------------------- Adding and editing clients -- */
+
+it('lets an agent token add a client to the company it names', function () {
+    [$user] = invoiceCreationContext('accounts@client.test');
+
+    $response = $this->withHeaders(agentHeaders($user))
+        ->postJson(route('api.v1.clients.store'), [
+            'name' => 'Mango Test Traders',
+            'email' => 'billing@mango.test',
+            'tpin' => '1000000000',
+        ]);
+
+    $response->assertCreated()->assertJsonPath('data.name', 'Mango Test Traders');
+
+    $client = Client::query()->findOrFail($response->json('data.id'));
+
+    expect($client->company_id)->toBe($user->current_company_id)
+        ->and($client->email)->toBe('billing@mango.test');
+});
+
+it('refuses an agent token a client whose name the company already has', function () {
+    [$user, $client] = invoiceCreationContext('accounts@client.test');
+    $before = Client::query()->count();
+
+    $this->withHeaders(agentHeaders($user))
+        ->postJson(route('api.v1.clients.store'), ['name' => mb_strtoupper($client->name)])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('name');
+
+    expect(Client::query()->count())->toBe($before);
+});
+
+it('refuses an agent token adding a client to a company its user is not in', function () {
+    [$user] = invoiceCreationContext('accounts@client.test');
+    [$stranger] = invoiceCreationContext('accounts@other.test');
+    $before = Client::query()->count();
+
+    $this->withHeaders([...agentHeaders($user), 'X-Company-Id' => (string) $stranger->current_company_id])
+        ->postJson(route('api.v1.clients.store'), ['name' => 'Mango Test Traders'])
+        ->assertForbidden();
+
+    expect(Client::query()->count())->toBe($before);
+});
+
+it('lets an agent token edit a client and leaves the fields it does not name', function () {
+    [$user, $client] = invoiceCreationContext('accounts@client.test');
+    $client->update(['phone' => '0970000000', 'tpin' => '1000000000']);
+
+    $this->withHeaders(agentHeaders($user))
+        ->putJson(route('api.v1.clients.update', $client), [
+            'name' => $client->name,
+            'email' => 'billing@client.test',
+        ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.email', 'billing@client.test');
+
+    $fresh = $client->fresh();
+
+    expect($fresh->email)->toBe('billing@client.test')
+        ->and($fresh->phone)->toBe('0970000000')
+        ->and($fresh->tpin)->toBe('1000000000');
+});
+
+it('refuses an agent token editing a client of another company', function () {
+    [$user] = invoiceCreationContext('accounts@client.test');
+    [, $foreign] = invoiceCreationContext('accounts@other.test');
+
+    $this->withHeaders(agentHeaders($user))
+        ->putJson(route('api.v1.clients.update', $foreign), [
+            'name' => $foreign->name,
+            'email' => 'taken@client.test',
+        ])
+        ->assertForbidden();
+
+    expect($foreign->fresh()->email)->toBe('accounts@other.test');
 });
 
 /* ------------------------------------------------------------ Drafting -- */
@@ -175,7 +252,6 @@ it('refuses an agent token everything outside its allow-list', function (string 
         ->and(User::query()->whereKey($user->id)->exists())->toBeTrue();
 })->with([
     'delete a client' => ['DELETE', 'api.v1.clients.destroy', ['client' => 'client']],
-    'edit a client' => ['PUT', 'api.v1.clients.update', ['client' => 'client']],
     'record a payment' => ['POST', 'api.v1.invoices.payments.store', ['invoice' => 'invoice']],
     'delete the account' => ['DELETE', 'api.v1.me.destroy', []],
     'revoke every token' => ['DELETE', 'api.v1.auth.tokens.destroy', []],

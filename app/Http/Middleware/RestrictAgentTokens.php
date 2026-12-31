@@ -13,10 +13,10 @@ use Symfony\Component\HttpFoundation\Response;
  * Agent tokens are issued by `nilo:agent-token` with the single ability
  * `agent`, for back-office software such as the Resonantt Engine that drafts
  * documents for a person to approve. Such a token may read clients and
- * documents, write drafts, issue a draft once a person has approved it, and
- * email an issued invoice. Everything else — payments, deletions, billing,
- * account and company changes — is refused, so a bug or a manipulated agent
- * upstream cannot reach it.
+ * documents, add and edit clients, write drafts, issue a draft once a person
+ * has approved it, and email an issued invoice. Everything else — payments,
+ * deletions, billing, account and company changes — is refused, so a bug or a
+ * manipulated agent upstream cannot reach it.
  *
  * Ordinary tokens carry `*` and pass straight through, so the mobile app is
  * unaffected.
@@ -38,6 +38,8 @@ class RestrictAgentTokens
         'api.v1.currencies.index',
         'api.v1.clients.index',
         'api.v1.clients.show',
+        'api.v1.clients.store',
+        'api.v1.clients.update',
         'api.v1.document-templates.index',
         'api.v1.document-prerequisites',
         'api.v1.invoices.index',
