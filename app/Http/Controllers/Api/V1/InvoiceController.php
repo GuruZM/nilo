@@ -73,7 +73,7 @@ class InvoiceController extends Controller
             return $refusal;
         }
 
-        $data = $request->validate(DocumentRules::invoice($companyId));
+        $data = $request->validate(DocumentRules::invoice($companyId), DocumentRules::messages());
 
         $invoice = $this->creator->handle($companyId, $user, $data);
 

@@ -1,3 +1,4 @@
+import { numberOrEmpty } from '@/lib/money';
 import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -129,6 +130,7 @@ export default function PurchaseOrdersCreate({
     defaultCurrencyCode,
     statuses,
     currencies,
+    taxRateRequired = false,
     hasActiveCompany = true,
     limitNotice = null,
 }: {
@@ -136,6 +138,8 @@ export default function PurchaseOrdersCreate({
     defaultCurrencyCode: string;
     statuses: string[];
     currencies?: { all: Currency[]; current: Currency | null };
+    /** The active company is VAT registered. */
+    taxRateRequired?: boolean;
     hasActiveCompany?: boolean;
     limitNotice?: LimitNotice | null;
 }) {
@@ -208,7 +212,7 @@ export default function PurchaseOrdersCreate({
         purchase_order_discount: 0,
 
         /** Whole-order tax rate, applied after discounts. */
-        tax_percent: DEFAULT_TAX_PERCENT,
+        tax_percent: DEFAULT_TAX_PERCENT as number | '',
 
         items: [
             {
@@ -403,6 +407,14 @@ export default function PurchaseOrdersCreate({
                 return {
                     field: 'purchase_order_discount',
                     message: 'A purchase order discount cannot be negative.',
+                };
+            }
+
+            if (taxRateRequired && form.data.tax_percent === '') {
+                return {
+                    field: 'tax_percent',
+                    message:
+                        'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
                 };
             }
         }
@@ -1313,8 +1325,22 @@ export default function PurchaseOrdersCreate({
                                                     )}
                                                 </FormField>
 
-                                                <FormField label="Tax rate (%)">
+                                                <FormField
+                                                    label={
+                                                        taxRateRequired
+                                                            ? 'Tax rate (%) *'
+                                                            : 'Tax rate (%)'
+                                                    }
+                                                >
+                                                    <RequiredHand
+                                                        show={
+                                                            blockedField ===
+                                                            'tax_percent'
+                                                        }
+                                                        message="A tax rate is required."
+                                                    />
                                                     <Input
+                                                        id="field-tax_percent"
                                                         className={
                                                             fieldInputClass
                                                         }
@@ -1329,7 +1355,7 @@ export default function PurchaseOrdersCreate({
                                                         onChange={(e) =>
                                                             form.setData(
                                                                 'tax_percent',
-                                                                Number(
+                                                                numberOrEmpty(
                                                                     e.target
                                                                         .value,
                                                                 ),

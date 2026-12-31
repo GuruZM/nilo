@@ -10,6 +10,7 @@ import {
     type ItemColumn,
     type LineItemDraft,
 } from '@/lib/item-columns';
+import { numberOrEmpty } from '@/lib/money';
 import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -157,6 +158,7 @@ export default function QuotationsCreate({
     templates,
     defaultCurrencyCode,
     currencies,
+    taxRateRequired = false,
     hasActiveCompany = true,
     limitNotice = null,
 }: {
@@ -164,6 +166,8 @@ export default function QuotationsCreate({
     templates: Template[];
     defaultCurrencyCode: string;
     currencies?: { all: Currency[]; current: Currency | null };
+    /** The active company is VAT registered. */
+    taxRateRequired?: boolean;
     hasActiveCompany?: boolean;
     limitNotice?: LimitNotice | null;
 }) {
@@ -271,7 +275,8 @@ export default function QuotationsCreate({
         title: '',
         reference: '',
         issue_date: today,
-        valid_until: today,
+        /** Left for the person to pick: today would end the offer the day it is made. */
+        valid_until: '',
         currency_code: initialCurrencyCode,
 
         status: 'draft' as QuotationStatus,
@@ -283,7 +288,7 @@ export default function QuotationsCreate({
         quotation_discount: 0,
 
         /** Whole-quotation tax rate, applied after discounts. */
-        tax_percent: DEFAULT_TAX_PERCENT,
+        tax_percent: DEFAULT_TAX_PERCENT as number | '',
 
         /** Email the finished quotation to the client. */
         send_to_client: false,
@@ -461,10 +466,13 @@ export default function QuotationsCreate({
                     message: 'Currency is required.',
                 };
             }
-            if (
-                form.data.valid_until &&
-                form.data.valid_until < form.data.issue_date
-            ) {
+            if (!form.data.valid_until) {
+                return {
+                    field: 'valid_until',
+                    message: 'Pick the date this quotation is valid until.',
+                };
+            }
+            if (form.data.valid_until < form.data.issue_date) {
                 return {
                     field: 'valid_until',
                     message: 'Valid until cannot be before the issue date.',
@@ -494,6 +502,14 @@ export default function QuotationsCreate({
                 return {
                     field: 'quotation_discount',
                     message: 'Quotation discount cannot be negative.',
+                };
+            }
+
+            if (taxRateRequired && form.data.tax_percent === '') {
+                return {
+                    field: 'tax_percent',
+                    message:
+                        'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
                 };
             }
 
@@ -954,13 +970,13 @@ export default function QuotationsCreate({
                                                     />
                                                 </FormField>
 
-                                                <FormField label="Valid until">
+                                                <FormField label="Valid until *">
                                                     <RequiredHand
                                                         show={
                                                             blockedField ===
                                                             'valid_until'
                                                         }
-                                                        message="Valid until cannot be before the issue date."
+                                                        message="Pick a date on or after the issue date."
                                                     />
                                                     <Input
                                                         id="field-valid_until"
@@ -1363,8 +1379,22 @@ export default function QuotationsCreate({
                                                     />
                                                 </FormField>
 
-                                                <FormField label="Tax rate (%)">
+                                                <FormField
+                                                    label={
+                                                        taxRateRequired
+                                                            ? 'Tax rate (%) *'
+                                                            : 'Tax rate (%)'
+                                                    }
+                                                >
+                                                    <RequiredHand
+                                                        show={
+                                                            blockedField ===
+                                                            'tax_percent'
+                                                        }
+                                                        message="A tax rate is required."
+                                                    />
                                                     <Input
+                                                        id="field-tax_percent"
                                                         className={
                                                             fieldInputClass
                                                         }
@@ -1379,7 +1409,7 @@ export default function QuotationsCreate({
                                                         onChange={(e) =>
                                                             form.setData(
                                                                 'tax_percent',
-                                                                Number(
+                                                                numberOrEmpty(
                                                                     e.target
                                                                         .value,
                                                                 ),

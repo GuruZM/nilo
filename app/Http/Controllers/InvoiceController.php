@@ -370,6 +370,7 @@ class InvoiceController extends Controller
             'clients' => $clients,
             'templates' => $templates,
             'defaultCurrencyCode' => $activeCurrencyCode,
+            'taxRateRequired' => Company::isVatRegistered($companyId),
             'hasActiveCompany' => true,
             'prerequisites' => $prerequisites->toArray(),
             'limitNotice' => $request->session()->get('limit_notice'),
@@ -435,7 +436,7 @@ class InvoiceController extends Controller
         }
 
         try {
-            $data = $request->validate(DocumentRules::invoice($companyId));
+            $data = $request->validate(DocumentRules::invoice($companyId), DocumentRules::messages());
 
             // ✅ Ensure client belongs to active company
             $clientOk = Client::query()

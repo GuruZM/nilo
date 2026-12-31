@@ -131,6 +131,7 @@ class PurchaseOrderController extends Controller
                 $companyId,
                 $request->user()?->current_currency_code,
             ),
+            'taxRateRequired' => Company::isVatRegistered($companyId),
             'statuses' => PurchaseOrder::STATUSES,
             'hasActiveCompany' => true,
             'limitNotice' => $request->session()->get('limit_notice'),
@@ -147,7 +148,7 @@ class PurchaseOrderController extends Controller
             return back()->with('limit_notice', $limiter->limitNotice('purchase orders'));
         }
 
-        $data = $request->validate(DocumentRules::purchaseOrder($companyId));
+        $data = $request->validate(DocumentRules::purchaseOrder($companyId), DocumentRules::messages());
 
         $order = $this->creator->handle($companyId, $user, $data);
 

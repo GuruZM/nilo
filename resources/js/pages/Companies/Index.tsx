@@ -121,6 +121,7 @@ interface Company {
     email?: string | null;
     phone?: string | null;
     tpin?: string | null;
+    vat_registered?: boolean;
     address?: string | null;
 
     logo_path?: string | null;
@@ -1420,6 +1421,7 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
         email?: string;
         phone?: string;
         tpin?: string;
+        vat_registered: boolean;
         address?: string;
         primary_color?: string;
         logo: File | null;
@@ -1433,6 +1435,7 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
         email: '',
         phone: '',
         tpin: '',
+        vat_registered: false,
         address: '',
         primary_color: '',
         logo: null,
@@ -1676,6 +1679,31 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
                             />
                         </FormField>
 
+                        <label
+                            htmlFor="create_company_vat_registered"
+                            className="col-span-2 flex items-start gap-2 text-sm"
+                        >
+                            <input
+                                id="create_company_vat_registered"
+                                type="checkbox"
+                                className="mt-0.5"
+                                checked={form.data.vat_registered}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'vat_registered',
+                                        e.target.checked,
+                                    )
+                                }
+                            />
+                            <span>
+                                VAT registered
+                                <span className="block text-xs text-muted-foreground">
+                                    Every document then needs a tax rate. Enter
+                                    0 where no VAT applies.
+                                </span>
+                            </span>
+                        </label>
+
                         <FormField
                             label="Address"
                             htmlFor="create_company_address"
@@ -1820,6 +1848,7 @@ function EditCompanyModal({ company }: { company: Company }) {
         email?: string;
         phone?: string;
         tpin?: string;
+        vat_registered: boolean;
         address?: string;
         primary_color?: string;
         logo: File | null;
@@ -1831,6 +1860,7 @@ function EditCompanyModal({ company }: { company: Company }) {
         email: '',
         phone: '',
         tpin: '',
+        vat_registered: false,
         address: '',
         primary_color: '',
         logo: null,
@@ -1847,6 +1877,7 @@ function EditCompanyModal({ company }: { company: Company }) {
             email: company.email ?? '',
             phone: company.phone ?? '',
             tpin: company.tpin ?? '',
+            vat_registered: company.vat_registered ?? false,
             address: company.address ?? '',
             primary_color: company.primary_color ?? '',
             logo: null,
@@ -1874,6 +1905,7 @@ function EditCompanyModal({ company }: { company: Company }) {
                 email: form.data.email ?? '',
                 phone: form.data.phone ?? '',
                 tpin: form.data.tpin ?? '',
+                vat_registered: form.data.vat_registered ? 1 : 0,
                 address: form.data.address ?? '',
                 primary_color: form.data.primary_color ?? '',
                 logo: form.data.logo, // ✅ File | null
@@ -2052,6 +2084,31 @@ function EditCompanyModal({ company }: { company: Company }) {
                                     }
                                 />
                             </div>
+
+                            <label
+                                htmlFor="edit_company_vat_registered"
+                                className="flex items-start gap-2 text-sm sm:col-span-2"
+                            >
+                                <input
+                                    id="edit_company_vat_registered"
+                                    type="checkbox"
+                                    className="mt-0.5"
+                                    checked={form.data.vat_registered}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'vat_registered',
+                                            e.target.checked,
+                                        )
+                                    }
+                                />
+                                <span>
+                                    VAT registered
+                                    <span className="block text-xs text-muted-foreground">
+                                        Every document then needs a tax rate.
+                                        Enter 0 where no VAT applies.
+                                    </span>
+                                </span>
+                            </label>
 
                             <div className="space-y-2 sm:col-span-2">
                                 <Label>Address</Label>

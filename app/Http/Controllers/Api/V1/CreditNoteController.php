@@ -57,7 +57,7 @@ class CreditNoteController extends Controller
     {
         $companyId = $this->companyId($request);
 
-        $data = $request->validate(DocumentRules::creditNote($companyId));
+        $data = $request->validate(DocumentRules::creditNote($companyId), DocumentRules::messages());
 
         $invoice = Invoice::query()
             ->where('id', (int) $data['invoice_id'])

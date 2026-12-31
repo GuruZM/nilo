@@ -62,6 +62,7 @@ class CompanyController extends Controller
             'email' => ['nullable', 'email', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
             'tpin' => ['nullable', 'string', 'max:30'],
+            'vat_registered' => ['nullable', 'boolean'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
 

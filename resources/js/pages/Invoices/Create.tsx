@@ -10,6 +10,7 @@ import {
     type ItemColumn,
     type LineItemDraft,
 } from '@/lib/item-columns';
+import { numberOrEmpty } from '@/lib/money';
 import { toast } from '@/lib/toast';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -154,6 +155,7 @@ export default function InvoicesCreate({
     templates,
     defaultCurrencyCode,
     currencies,
+    taxRateRequired = false,
     hasActiveCompany = true,
     limitNotice = null,
 }: {
@@ -161,6 +163,8 @@ export default function InvoicesCreate({
     templates: Template[];
     defaultCurrencyCode: string;
     currencies?: { all: Currency[]; current: Currency | null };
+    /** The active company is VAT registered. */
+    taxRateRequired?: boolean;
     hasActiveCompany?: boolean;
     limitNotice?: LimitNotice | null;
 }) {
@@ -287,7 +291,7 @@ export default function InvoicesCreate({
         invoice_discount: 0,
 
         // ✅ whole-invoice tax rate, applied after discounts
-        tax_percent: DEFAULT_TAX_PERCENT,
+        tax_percent: DEFAULT_TAX_PERCENT as number | '',
 
         // ✅ email the finished invoice to the client
         send_to_client: false,
@@ -486,6 +490,14 @@ export default function InvoicesCreate({
                 return {
                     field: 'invoice_discount',
                     message: 'Invoice discount cannot be negative.',
+                };
+            }
+
+            if (taxRateRequired && form.data.tax_percent === '') {
+                return {
+                    field: 'tax_percent',
+                    message:
+                        'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
                 };
             }
 
@@ -1351,8 +1363,22 @@ export default function InvoicesCreate({
                                                     />
                                                 </FormField>
 
-                                                <FormField label="Tax rate (%)">
+                                                <FormField
+                                                    label={
+                                                        taxRateRequired
+                                                            ? 'Tax rate (%) *'
+                                                            : 'Tax rate (%)'
+                                                    }
+                                                >
+                                                    <RequiredHand
+                                                        show={
+                                                            blockedField ===
+                                                            'tax_percent'
+                                                        }
+                                                        message="A tax rate is required."
+                                                    />
                                                     <Input
+                                                        id="field-tax_percent"
                                                         className={
                                                             fieldInputClass
                                                         }
@@ -1367,7 +1393,7 @@ export default function InvoicesCreate({
                                                         onChange={(e) =>
                                                             form.setData(
                                                                 'tax_percent',
-                                                                Number(
+                                                                numberOrEmpty(
                                                                     e.target
                                                                         .value,
                                                                 ),

@@ -300,3 +300,43 @@ it('sends the prerequisites the index page gates on', function () {
             ->where('prerequisites.can_create', true)
         );
 });
+
+/* ------------------------------------------------------- Valid until ---- */
+
+it('refuses a quotation with no valid until date', function () {
+    [$user, $client, $template] = quotationCreationContext('client@example.com');
+
+    foreach ([null, ''] as $blank) {
+        $this->actingAs($user)
+            ->post('/quotations', [...quotationPayload($client, $template, false), 'valid_until' => $blank])
+            ->assertSessionHasErrors(['valid_until' => 'Pick the date this quotation is valid until.']);
+    }
+
+    $this->withHeaders(apiHeaders($user))
+        ->postJson(route('api.v1.quotations.store'), [...quotationPayload($client, $template, false), 'valid_until' => null])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('valid_until');
+
+    expect(Quotation::query()->count())->toBe(0);
+});
+
+it('keeps a quotation saved without a valid until date usable', function () {
+    [$user, $client, $template] = quotationCreationContext('client@example.com');
+
+    $this->actingAs($user)->post('/quotations', quotationPayload($client, $template, false));
+
+    $quotation = Quotation::query()->firstOrFail();
+    $quotation->update(['valid_until' => null]);
+
+    $this->actingAs($user)->get("/quotations/{$quotation->id}")->assertOk();
+    $this->actingAs($user)->get("/quotations/{$quotation->id}/preview")->assertOk();
+    $this->actingAs($user)
+        ->post("/quotations/{$quotation->id}/status", ['status' => 'sent'])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($user)
+        ->post("/quotations/{$quotation->id}/invoice")
+        ->assertSessionHasNoErrors();
+
+    expect($quotation->fresh()->valid_until)->toBeNull()
+        ->and($quotation->fresh()->status)->toBe('accepted');
+});

@@ -31,3 +31,11 @@ export function formatMoney(
         maximumFractionDigits: 2,
     }).format(safe);
 }
+
+/**
+ * What a number input holds, kept empty when it is cleared. `Number('')` is 0,
+ * which would turn "not filled in" into a figure somebody chose.
+ */
+export function numberOrEmpty(value: string): number | '' {
+    return value === '' ? '' : Number(value);
+}

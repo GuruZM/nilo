@@ -157,6 +157,7 @@ class CreditNoteController extends Controller
                 $companyId,
                 $request->user()?->current_currency_code,
             ),
+            'taxRateRequired' => Company::isVatRegistered($companyId),
             'hasActiveCompany' => true,
         ]);
     }
@@ -174,7 +175,7 @@ class CreditNoteController extends Controller
          * note in a different currency would subtract a foreign number from a
          * local balance and could wrongly settle the invoice.
          */
-        $data = $request->validate(DocumentRules::creditNote($companyId));
+        $data = $request->validate(DocumentRules::creditNote($companyId), DocumentRules::messages());
 
         $invoice = Invoice::query()
             ->where('id', (int) $data['invoice_id'])

@@ -24,6 +24,7 @@ class CompanyResource extends JsonResource
             'email' => $this->email,
             'phone' => $this->phone,
             'tpin' => $this->tpin,
+            'vat_registered' => (bool) $this->vat_registered,
             'address' => $this->address,
             'logo_url' => $this->logo_url,
             'primary_color' => $this->primary_color,

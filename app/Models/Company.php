@@ -26,6 +26,7 @@ class Company extends Model
         'email',
         'phone',
         'tpin',
+        'vat_registered',
         'address',
         'logo_path',
         'primary_color',
@@ -45,6 +46,7 @@ class Company extends Model
     {
         return [
             'type' => CompanyType::class,
+            'vat_registered' => 'boolean',
         ];
     }
 
@@ -165,6 +167,17 @@ class Company extends Model
             : null;
 
         return strtoupper((string) ($companyCurrencyCode ?: $fallback ?: 'ZMW'));
+    }
+
+    /**
+     * Whether documents this company raises have to say what VAT rate they
+     * carry. {@see \App\Support\DocumentRules::taxPercent()}
+     */
+    public static function isVatRegistered(?int $companyId): bool
+    {
+        return $companyId
+            ? (bool) static::query()->whereKey($companyId)->value('vat_registered')
+            : false;
     }
 
     /**

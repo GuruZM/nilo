@@ -20,7 +20,7 @@ class CreateCompany
     public function __construct(private TemplateProvisioner $templates) {}
 
     /**
-     * @param  array{name: string, type: string, currency_code: string, email?: ?string, phone?: ?string, tpin?: ?string, address?: ?string, primary_color?: ?string}  $data
+     * @param  array{name: string, type: string, currency_code: string, email?: ?string, phone?: ?string, tpin?: ?string, vat_registered?: ?bool, address?: ?string, primary_color?: ?string}  $data
      */
     public function handle(User $user, array $data, ?string $logoPath = null): Company
     {
@@ -34,6 +34,7 @@ class CreateCompany
                 'email' => $data['email'] ?? null,
                 'phone' => $data['phone'] ?? null,
                 'tpin' => $data['tpin'] ?? null,
+                'vat_registered' => (bool) ($data['vat_registered'] ?? false),
                 'address' => $data['address'] ?? null,
                 'primary_color' => $data['primary_color'] ?? null,
                 'logo_path' => $logoPath,

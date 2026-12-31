@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Company;
 use App\Models\DeliveryNote;
 use App\Models\InvoicePayment;
 use App\Models\PurchaseOrder;
@@ -58,7 +59,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'invoice_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::taxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -79,7 +80,9 @@ class DocumentRules
             'reference' => ['nullable', 'string', 'max:190'],
 
             'issue_date' => ['required', 'date'],
-            'valid_until' => ['nullable', 'date', 'after_or_equal:issue_date'],
+
+            /** A price is only an offer until a date, so a quotation always names one. */
+            'valid_until' => ['required', 'date', 'after_or_equal:issue_date'],
 
             'currency_code' => ['required', 'string', 'size:3', self::currencyRule()],
 
@@ -89,7 +92,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'quotation_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::taxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -122,7 +125,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'credit_note_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::taxPercent($companyId),
 
             ...self::items(),
         ];
@@ -158,7 +161,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'purchase_order_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::taxPercent($companyId),
 
             ...self::items(),
         ];
@@ -262,6 +265,36 @@ class DocumentRules
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
 
             ...ItemColumns::itemRules(),
+        ];
+    }
+
+    /**
+     * The document's VAT rate, which a VAT registered company has to state.
+     *
+     * Checked on the way in because it cannot be checked afterwards: the
+     * column defaults to 0, so once saved a rate nobody gave looks the same as
+     * a deliberate zero-rated one. An explicit 0 is therefore accepted.
+     *
+     * @return array<int, string>
+     */
+    public static function taxPercent(int $companyId): array
+    {
+        return [
+            Company::isVatRegistered($companyId) ? 'required' : 'nullable',
+            'numeric',
+            'min:0',
+            'max:100',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function messages(): array
+    {
+        return [
+            'valid_until.required' => 'Pick the date this quotation is valid until.',
+            'tax_percent.required' => 'This company is VAT registered, so a tax rate is required. Enter 0 if no VAT applies.',
         ];
     }
 
