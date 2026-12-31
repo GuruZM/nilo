@@ -387,12 +387,7 @@ export default function InvoicesCreate({
             tax: round2(total - subtotal),
             total,
         };
-    }, [
-        form.data.items,
-        form.data.invoice_discount,
-        taxPercent,
-        itemColumns,
-    ]);
+    }, [form.data.items, form.data.invoice_discount, taxPercent, itemColumns]);
 
     const addItem = () => {
         form.setData('items', [...form.data.items, blankLineItem()]);
