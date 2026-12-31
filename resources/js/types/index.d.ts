@@ -59,12 +59,22 @@ export interface NotificationFeed {
     items: NotificationItem[];
 }
 
+/** A change to Nilo that needs the user, shown in a dialog after sign-in. */
+export interface SystemUpdate {
+    key: string;
+    title: string;
+    points: string[];
+    action_label: string;
+}
+
 export interface SharedData {
     name: string;
     /** The release shown in the app footer, e.g. "2". */
     appVersion: string;
     /** Live alerts for the bell in the top bar; null for guests. */
     notifications: NotificationFeed | null;
+    /** Null once it is dealt with, or closed until the next sign-in. */
+    systemUpdate: SystemUpdate | null;
     /** Mirrored into the `csrf-token` meta tag on every visit; see lib/csrf.ts. */
     csrfToken: string;
     quote: { message: string; author: string };

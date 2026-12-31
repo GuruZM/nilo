@@ -36,6 +36,7 @@ test('creating a company persists the chosen billing currency', function () {
             'name' => 'Dollar Co',
             'type' => 'services',
             'currency_code' => 'USD',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -50,6 +51,7 @@ test('a lowercase currency code is stored uppercased', function () {
             'name' => 'Lowercase Co',
             'type' => 'services',
             'currency_code' => 'usd',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -74,6 +76,7 @@ test('creating a company rejects an unknown currency', function () {
             'name' => 'Fake Currency Co',
             'type' => 'services',
             'currency_code' => 'XYZ',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasErrors('currency_code');
 
@@ -88,6 +91,7 @@ test('creating a company rejects an inactive currency', function () {
             'name' => 'Inactive Currency Co',
             'type' => 'services',
             'currency_code' => 'EUR',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasErrors('currency_code');
 
@@ -103,6 +107,7 @@ test('a member can change the billing currency of their company', function () {
             'name' => $company->name,
             'type' => 'services',
             'currency_code' => 'USD',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 

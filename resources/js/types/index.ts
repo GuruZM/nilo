@@ -12,6 +12,7 @@ export type {
     PlanData,
     SharedData,
     SubscriptionData,
+    SystemUpdate,
     UsageData,
     User,
 } from './index.d';

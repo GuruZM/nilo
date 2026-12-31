@@ -31,6 +31,7 @@ function userAtCompanyLimit(): User
             'name' => 'First Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -45,6 +46,7 @@ it('creates a company when the plan still has room', function () {
             'name' => 'Roomy Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -59,6 +61,7 @@ it('does not create a second company past the plan limit', function () {
             'name' => 'Second Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ]);
 
     expect(Company::where('name', 'Second Co')->exists())->toBeFalse()
@@ -78,6 +81,7 @@ it('flashes a limit notice the companies page can render', function () {
             'name' => 'Second Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHas('limit_notice');
 });
@@ -90,6 +94,7 @@ it('hands the companies page a notice it can render as a dialog', function () {
             'name' => 'Second Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ]);
 
     $this->actingAs($user)

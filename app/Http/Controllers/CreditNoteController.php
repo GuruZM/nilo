@@ -141,12 +141,13 @@ class CreditNoteController extends Controller
             ->whereNotIn('status', [Invoice::STATUS_VOID])
             ->with(['client:id,name'])
             ->orderByDesc('issue_date')
-            ->get(['id', 'number', 'client_id', 'currency_code', 'total', 'status'])
+            ->get(['id', 'number', 'client_id', 'currency_code', 'tax_percent', 'total', 'status'])
             ->map(fn (Invoice $invoice) => [
                 'id' => $invoice->id,
                 'number' => $invoice->number,
                 'client_name' => $invoice->client?->name,
                 'currency_code' => $invoice->currency_code,
+                'tax_percent' => (float) ($invoice->tax_percent ?? 0),
                 'total' => (float) $invoice->total,
                 'balance_due' => $this->settlement->balanceDue($invoice),
             ]);
@@ -182,7 +183,7 @@ class CreditNoteController extends Controller
             ->firstOrFail();
 
         /** Checked against the same figure that will be written, not a second one. */
-        $this->headroom->guard($invoice, $this->creator->totals($data)['total'], $data['status']);
+        $this->headroom->guard($invoice, $this->creator->totals($invoice, $data)['total'], $data['status']);
 
         $note = $this->creator->handle($companyId, $user, $invoice, $data);
 

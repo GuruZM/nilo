@@ -1,5 +1,6 @@
 import { isAdminPath } from '@/components/app-sidebar';
 import { AppToaster } from '@/components/app-toaster';
+import SystemUpdateDialog from '@/components/system-update-dialog';
 import AppCinemaLayout from '@/layouts/app/app-cinema-layout';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
 import { type BreadcrumbItem } from '@/types/index.d';
@@ -16,13 +17,13 @@ interface AppLayoutProps {
  * workspace menu's "Admin platform" entry.
  */
 export default ({ children, breadcrumbs, ...props }: AppLayoutProps) => {
-    const AppLayoutTemplate = isAdminPath(usePage().url)
-        ? AppSidebarLayout
-        : AppCinemaLayout;
+    const isAdmin = isAdminPath(usePage().url);
+    const AppLayoutTemplate = isAdmin ? AppSidebarLayout : AppCinemaLayout;
 
     return (
         <AppLayoutTemplate breadcrumbs={breadcrumbs} {...props}>
             <AppToaster />
+            {!isAdmin && <SystemUpdateDialog />}
             {children}
         </AppLayoutTemplate>
     );

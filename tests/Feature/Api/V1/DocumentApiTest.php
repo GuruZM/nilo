@@ -27,6 +27,7 @@ beforeEach(function () {
 
 it('creates a quotation with the same tax-inclusive totals as an invoice', function () {
     [$user, $client] = apiContext();
+    chargeVat($user);
     $template = quotationTemplateFor($user);
 
     $response = $this->withHeaders(apiHeaders($user))

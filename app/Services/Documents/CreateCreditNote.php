@@ -11,6 +11,7 @@ use App\Services\TemplateProvisioner;
 use App\Support\DocumentNumber;
 use App\Support\DocumentTotals;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Writes a credit note against an invoice and re-derives that invoice's status.
@@ -31,7 +32,7 @@ class CreateCreditNote
      */
     public function handle(int $companyId, ?User $user, Invoice $invoice, array $data): CreditNote
     {
-        $totals = $this->totals($data);
+        $totals = $this->totals($invoice, $data);
 
         return DB::transaction(function () use ($companyId, $user, $data, $totals, $invoice): CreditNote {
             $note = CreditNote::query()->create([
@@ -82,15 +83,28 @@ class CreateCreditNote
      * the headroom guard needs the total, and computing it twice would risk the
      * checked figure and the written one disagreeing.
      *
+     * The rate is the invoice's, for the same reason its currency is: a credit
+     * takes back what was charged, whatever the company's own rate is today.
+     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
+     *
+     * @throws ValidationException
      */
-    public function totals(array $data): array
+    public function totals(Invoice $invoice, array $data): array
     {
+        $rate = (float) ($invoice->tax_percent ?? 0);
+
+        if (isset($data['tax_percent']) && abs((float) $data['tax_percent'] - $rate) > 0.001) {
+            throw ValidationException::withMessages([
+                'tax_percent' => "A credit note carries the tax rate of its invoice, which is {$rate}%. Leave the tax rate out, or send {$rate}.",
+            ]);
+        }
+
         return DocumentTotals::compute(
             $data['items'],
             (float) ($data['credit_note_discount'] ?? 0),
-            (float) ($data['tax_percent'] ?? 0),
+            $rate,
         );
     }
 }

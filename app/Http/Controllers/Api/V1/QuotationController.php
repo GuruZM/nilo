@@ -57,7 +57,7 @@ class QuotationController extends Controller
             return $refusal;
         }
 
-        $data = $request->validate(DocumentRules::quotation($companyId));
+        $data = $request->validate(DocumentRules::quotation($companyId), DocumentRules::quotationMessages());
 
         $quotation = $this->creator->handle($companyId, $user, $data);
 

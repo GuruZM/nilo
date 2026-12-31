@@ -26,6 +26,7 @@ function createCompanyAs(User $user, string $name = 'Fresh Co'): Company
             'name' => $name,
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasNoErrors();
 
@@ -69,6 +70,7 @@ it('does not leave a company behind when its default templates cannot be created
             'name' => 'Half Co',
             'type' => 'services',
             'currency_code' => 'ZMW',
+            'tax_registration' => 'tot',
         ])
         ->assertSessionHasErrors('name');
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\CreateCompany;
 use App\Enums\CompanyType;
+use App\Enums\TaxRegistration;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\CompanyResource;
 use App\Services\SubscriptionLimitService;
@@ -62,6 +63,10 @@ class CompanyController extends Controller
             'email' => ['nullable', 'email', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
             'tpin' => ['nullable', 'string', 'max:30'],
+
+            /** Optional here, so an app that does not ask yet can still create one. Documents wait for it. */
+            'tax_registration' => ['nullable', Rule::enum(TaxRegistration::class)],
+            'vat_rate' => ['exclude_unless:tax_registration,vat', 'required', 'numeric', 'gt:0', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
 

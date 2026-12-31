@@ -65,6 +65,8 @@ import { type BreadcrumbItem } from '@/types/index.d';
 
 type CompanyType = 'services' | 'products';
 
+type TaxRegistration = 'tot' | 'vat' | 'none';
+
 const COMPANY_TYPES: {
     value: CompanyType;
     label: string;
@@ -121,6 +123,8 @@ interface Company {
     email?: string | null;
     phone?: string | null;
     tpin?: string | null;
+    tax_registration?: TaxRegistration | null;
+    vat_rate?: number | null;
     address?: string | null;
 
     logo_path?: string | null;
@@ -156,6 +160,8 @@ const COMPANY_ERROR_ORDER = [
     'email',
     'phone',
     'tpin',
+    'tax_registration',
+    'vat_rate',
     'address',
     'primary_color',
     'logo',
@@ -1397,6 +1403,91 @@ function CompanyCurrencyField({
     );
 }
 
+/* --------------------------- Company tax field --------------------------- */
+
+/**
+ * Turnover tax, VAT or neither, as ZRA registers a business. The rate is asked
+ * for only once VAT is chosen, because the others put no VAT on a document.
+ */
+function CompanyTaxField({
+    registration,
+    rate,
+    onRegistrationChange,
+    onRateChange,
+    errors,
+    idPrefix,
+}: {
+    registration: TaxRegistration | '';
+    rate: string;
+    onRegistrationChange: (value: TaxRegistration | '') => void;
+    onRateChange: (value: string) => void;
+    errors: { tax_registration?: string; vat_rate?: string };
+    idPrefix: string;
+}) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}_tax_registration`}>
+                Tax registration *
+            </Label>
+
+            <select
+                id={`${idPrefix}_tax_registration`}
+                value={registration}
+                onChange={(e) =>
+                    onRegistrationChange(e.target.value as TaxRegistration | '')
+                }
+                required
+                className={cn(
+                    'h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs',
+                    'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                )}
+            >
+                <option value="" disabled>
+                    Choose TOT, VAT or None
+                </option>
+                <option value="tot">TOT registered (turnover tax)</option>
+                <option value="vat">VAT registered</option>
+                <option value="none">None (not registered for either)</option>
+            </select>
+
+            {errors.tax_registration ? (
+                <p className="text-sm text-destructive">
+                    {errors.tax_registration}
+                </p>
+            ) : null}
+
+            {registration === 'vat' ? (
+                <div className="space-y-2 pt-2">
+                    <Label htmlFor={`${idPrefix}_vat_rate`}>
+                        VAT rate (%) *
+                    </Label>
+                    <Input
+                        id={`${idPrefix}_vat_rate`}
+                        type="number"
+                        min={0.01}
+                        max={100}
+                        step={0.01}
+                        value={rate}
+                        onChange={(e) => onRateChange(e.target.value)}
+                        required
+                    />
+                    {errors.vat_rate ? (
+                        <p className="text-sm text-destructive">
+                            {errors.vat_rate}
+                        </p>
+                    ) : null}
+                </div>
+            ) : null}
+
+            <p className="text-xs text-muted-foreground">
+                {registration === 'tot' || registration === 'none'
+                    ? 'New invoices and quotations carry no VAT. Saved documents stay as they are.'
+                    : 'New invoices and quotations use this. Saved documents stay as they are.'}
+            </p>
+        </div>
+    );
+}
+
 type AddCompanyModalProps = {
     triggerVariant?: 'default' | 'secondary' | 'outline' | 'ghost' | 'link';
 };
@@ -1420,6 +1511,8 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
         email?: string;
         phone?: string;
         tpin?: string;
+        tax_registration: TaxRegistration | '';
+        vat_rate: string;
         address?: string;
         primary_color?: string;
         logo: File | null;
@@ -1433,6 +1526,8 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
         email: '',
         phone: '',
         tpin: '',
+        tax_registration: '',
+        vat_rate: '',
         address: '',
         primary_color: '',
         logo: null,
@@ -1623,6 +1718,19 @@ function AddCompanyModal({ triggerVariant = 'default' }: AddCompanyModalProps) {
                             </p>
                         )}
                     </FormField>
+
+                    <div className="mt-4">
+                        <CompanyTaxField
+                            idPrefix="create_company"
+                            registration={form.data.tax_registration}
+                            rate={form.data.vat_rate}
+                            onRegistrationChange={(v) =>
+                                form.setData('tax_registration', v)
+                            }
+                            onRateChange={(v) => form.setData('vat_rate', v)}
+                            errors={form.errors}
+                        />
+                    </div>
 
                     <div className="mt-4 grid grid-cols-2 gap-3">
                         <FormField label="Email" htmlFor="create_company_email">
@@ -1820,6 +1928,8 @@ function EditCompanyModal({ company }: { company: Company }) {
         email?: string;
         phone?: string;
         tpin?: string;
+        tax_registration: TaxRegistration | '';
+        vat_rate: string;
         address?: string;
         primary_color?: string;
         logo: File | null;
@@ -1831,6 +1941,8 @@ function EditCompanyModal({ company }: { company: Company }) {
         email: '',
         phone: '',
         tpin: '',
+        tax_registration: '',
+        vat_rate: '',
         address: '',
         primary_color: '',
         logo: null,
@@ -1847,6 +1959,8 @@ function EditCompanyModal({ company }: { company: Company }) {
             email: company.email ?? '',
             phone: company.phone ?? '',
             tpin: company.tpin ?? '',
+            tax_registration: company.tax_registration ?? '',
+            vat_rate: company.vat_rate?.toString() ?? '',
             address: company.address ?? '',
             primary_color: company.primary_color ?? '',
             logo: null,
@@ -1874,6 +1988,8 @@ function EditCompanyModal({ company }: { company: Company }) {
                 email: form.data.email ?? '',
                 phone: form.data.phone ?? '',
                 tpin: form.data.tpin ?? '',
+                tax_registration: form.data.tax_registration,
+                vat_rate: form.data.vat_rate,
                 address: form.data.address ?? '',
                 primary_color: form.data.primary_color ?? '',
                 logo: form.data.logo, // ✅ File | null
@@ -2006,6 +2122,17 @@ function EditCompanyModal({ company }: { company: Company }) {
                             onChange={(v) => form.setData('currency_code', v)}
                             error={form.errors.currency_code}
                             hint="Changing this only affects new invoices and quotations. Existing documents keep the currency they were issued in."
+                        />
+
+                        <CompanyTaxField
+                            idPrefix={`edit_company_${company.id}`}
+                            registration={form.data.tax_registration}
+                            rate={form.data.vat_rate}
+                            onRegistrationChange={(v) =>
+                                form.setData('tax_registration', v)
+                            }
+                            onRateChange={(v) => form.setData('vat_rate', v)}
+                            errors={form.errors}
                         />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -27,6 +27,10 @@ function createQuotationWith(array $items, float $quotationDiscount, float $taxP
 {
     [$user, $client, $template] = quotationCreationContext('client@example.com');
 
+    if ($taxPercent > 0) {
+        chargeVat($user, $taxPercent);
+    }
+
     $payload = quotationPayload($client, $template, false);
     $payload['items'] = $items;
     $payload['quotation_discount'] = $quotationDiscount;
@@ -102,7 +106,7 @@ it('stores the gross charge on the line item and no per-item tax', function () u
         ->and((float) $item->line_total)->toBe(5000.0);
 });
 
-it('rejects a tax rate outside 0 to 100', function () use ($fiveThousand) {
+it('rejects a tax rate the company does not charge', function () use ($fiveThousand) {
     [$user, $client, $template] = quotationCreationContext('client@example.com');
 
     $payload = quotationPayload($client, $template, false);
@@ -195,6 +199,7 @@ it('previews the same total that creating the quotation produces', function () {
     ];
     $payload['quotation_discount'] = 400;
     $payload['tax_percent'] = 16;
+    chargeVat($user);
 
     $preview = $this->actingAs($user)->post('/quotations/preview', $payload);
     $preview->assertSuccessful();
@@ -299,4 +304,44 @@ it('sends the prerequisites the index page gates on', function () {
             ->component('Quotations/Index')
             ->where('prerequisites.can_create', true)
         );
+});
+
+/* ------------------------------------------------------- Valid until ---- */
+
+it('refuses a quotation with no valid until date', function () {
+    [$user, $client, $template] = quotationCreationContext('client@example.com');
+
+    foreach ([null, ''] as $blank) {
+        $this->actingAs($user)
+            ->post('/quotations', [...quotationPayload($client, $template, false), 'valid_until' => $blank])
+            ->assertSessionHasErrors(['valid_until' => 'Pick the date this quotation is valid until.']);
+    }
+
+    $this->withHeaders(apiHeaders($user))
+        ->postJson(route('api.v1.quotations.store'), [...quotationPayload($client, $template, false), 'valid_until' => null])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('valid_until');
+
+    expect(Quotation::query()->count())->toBe(0);
+});
+
+it('keeps a quotation saved without a valid until date usable', function () {
+    [$user, $client, $template] = quotationCreationContext('client@example.com');
+
+    $this->actingAs($user)->post('/quotations', quotationPayload($client, $template, false));
+
+    $quotation = Quotation::query()->firstOrFail();
+    $quotation->update(['valid_until' => null]);
+
+    $this->actingAs($user)->get("/quotations/{$quotation->id}")->assertOk();
+    $this->actingAs($user)->get("/quotations/{$quotation->id}/preview")->assertOk();
+    $this->actingAs($user)
+        ->post("/quotations/{$quotation->id}/status", ['status' => 'sent'])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($user)
+        ->post("/quotations/{$quotation->id}/invoice")
+        ->assertSessionHasNoErrors();
+
+    expect($quotation->fresh()->valid_until)->toBeNull()
+        ->and($quotation->fresh()->status)->toBe('accepted');
 });

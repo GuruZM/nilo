@@ -26,6 +26,10 @@ function createInvoiceWith(array $items, float $invoiceDiscount, float $taxPerce
 {
     [$user, $client, $template] = invoiceCreationContext('client@example.com');
 
+    if ($taxPercent > 0) {
+        chargeVat($user, $taxPercent);
+    }
+
     $payload = invoicePayload($client, $template, false);
     $payload['items'] = $items;
     $payload['invoice_discount'] = $invoiceDiscount;
@@ -119,7 +123,7 @@ it('stores the gross charge on the line item and no per-item tax', function () u
         ->and((float) $item->line_total)->toBe(5000.0);
 });
 
-it('rejects a tax rate outside 0 to 100', function () use ($fiveThousand) {
+it('rejects a tax rate the company does not charge', function () use ($fiveThousand) {
     [$user, $client, $template] = invoiceCreationContext('client@example.com');
 
     $payload = invoicePayload($client, $template, false);
@@ -140,6 +144,7 @@ it('previews the same total that creating the invoice produces', function () {
     ];
     $payload['invoice_discount'] = 400;
     $payload['tax_percent'] = 16;
+    chargeVat($user);
 
     $preview = $this->actingAs($user)->post('/invoices/preview', $payload);
     $preview->assertSuccessful();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\CreateCompany;
 use App\Enums\CompanyType;
+use App\Enums\TaxRegistration;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Services\CurrencyRollup;
@@ -44,6 +45,8 @@ class CompanyController extends Controller
                 'companies.email',
                 'companies.phone',
                 'companies.tpin',
+                'companies.tax_registration',
+                'companies.vat_rate',
                 'companies.address',
                 'companies.logo_path',
                 'companies.primary_color',
@@ -149,6 +152,8 @@ class CompanyController extends Controller
             'email' => ['nullable', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:50'],
             'tpin' => ['nullable', 'string', 'max:50'],
+            'tax_registration' => ['required', Rule::enum(TaxRegistration::class)],
+            'vat_rate' => ['exclude_unless:tax_registration,vat', 'required', 'numeric', 'gt:0', 'max:100'],
             'address' => ['nullable', 'string', 'max:190'],
             'primary_color' => ['nullable', 'string', 'max:20'],
 
@@ -182,6 +187,8 @@ class CompanyController extends Controller
             'email' => $data['email'] ?? null,
             'phone' => $data['phone'] ?? null,
             'tpin' => $data['tpin'] ?? null,
+            'tax_registration' => $data['tax_registration'],
+            'vat_rate' => $data['vat_rate'] ?? null,
             'address' => $data['address'] ?? null,
             'primary_color' => $data['primary_color'] ?? $company->primary_color,
         ])->save();
@@ -275,6 +282,8 @@ class CompanyController extends Controller
                 'email' => ['nullable', 'email', 'max:120'],
                 'phone' => ['nullable', 'string', 'max:40'],
                 'tpin' => ['nullable', 'string', 'max:30'],
+                'tax_registration' => ['required', Rule::enum(TaxRegistration::class)],
+                'vat_rate' => ['exclude_unless:tax_registration,vat', 'required', 'numeric', 'gt:0', 'max:100'],
                 'address' => ['nullable', 'string', 'max:255'],
 
                 'primary_color' => ['nullable', 'string', 'max:30'],

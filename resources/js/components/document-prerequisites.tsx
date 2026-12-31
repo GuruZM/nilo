@@ -8,7 +8,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight, CircleAlert } from 'lucide-react';
 
 export type PrerequisiteBlocker = {
-    key: 'company' | 'template' | 'client' | 'currency';
+    key: 'company' | 'tax_registration' | 'template' | 'client' | 'currency';
     title: string;
     description: string;
     action_label: string;
@@ -18,6 +18,7 @@ export type PrerequisiteBlocker = {
 export type DocumentPrerequisites = {
     can_create: boolean;
     has_active_company: boolean;
+    has_tax_registration: boolean;
     has_templates: boolean;
     has_clients: boolean;
     has_currencies: boolean;
@@ -30,6 +31,7 @@ export type DocumentPrerequisites = {
 export const permissivePrerequisites: DocumentPrerequisites = {
     can_create: true,
     has_active_company: true,
+    has_tax_registration: true,
     has_templates: true,
     has_clients: true,
     has_currencies: true,

@@ -75,6 +75,8 @@ class DevDataSeeder extends Seeder
             'email' => 'accounts@nilo-demo.test',
             'phone' => '+260 971 000 000',
             'tpin' => '1002003004',
+            'tax_registration' => 'vat',
+            'vat_rate' => 16,
             'address' => '12 Cairo Road, Lusaka',
         ]);
 

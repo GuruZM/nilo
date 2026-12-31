@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CompanyType;
+use App\Enums\TaxRegistration;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,8 @@ class Company extends Model
         'email',
         'phone',
         'tpin',
+        'tax_registration',
+        'vat_rate',
         'address',
         'logo_path',
         'primary_color',
@@ -45,6 +48,8 @@ class Company extends Model
     {
         return [
             'type' => CompanyType::class,
+            'tax_registration' => TaxRegistration::class,
+            'vat_rate' => 'float',
         ];
     }
 
@@ -165,6 +170,24 @@ class Company extends Model
             : null;
 
         return strtoupper((string) ($companyCurrencyCode ?: $fallback ?: 'ZMW'));
+    }
+
+    /**
+     * The tax rate this company's invoices and quotations carry.
+     *
+     * The one place that decides it, so a case where a single document carries
+     * another rate, such as a zero-rated sale, has one place to go.
+     */
+    public function salesTaxPercent(): float
+    {
+        return $this->tax_registration === TaxRegistration::Vat ? (float) $this->vat_rate : 0.0;
+    }
+
+    public static function salesTaxPercentFor(?int $companyId): float
+    {
+        return $companyId
+            ? (static::query()->find($companyId, ['id', 'tax_registration', 'vat_rate'])?->salesTaxPercent() ?? 0.0)
+            : 0.0;
     }
 
     /**

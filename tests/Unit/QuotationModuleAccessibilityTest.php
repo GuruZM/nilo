@@ -69,6 +69,8 @@ test('quotation create page carries the full invoice creation workflow', functio
         ->toContain("await fetch('/quotations/preview'")
         ->toContain('send_to_client')
         // Tax-inclusive pricing, mirroring QuotationController::computeTotals.
-        ->toContain('const DEFAULT_TAX_PERCENT = 16;')
+        // The rate is the company's, so there is none to type here.
+        ->toContain('taxPercent')
+        ->not->toContain('tax_percent')
         ->toContain('Total (incl. tax)');
 });

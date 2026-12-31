@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\TaxRegistration;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\TemplateProvisioner;
@@ -20,7 +21,7 @@ class CreateCompany
     public function __construct(private TemplateProvisioner $templates) {}
 
     /**
-     * @param  array{name: string, type: string, currency_code: string, email?: ?string, phone?: ?string, tpin?: ?string, address?: ?string, primary_color?: ?string}  $data
+     * @param  array{name: string, type: string, currency_code: string, email?: ?string, phone?: ?string, tpin?: ?string, tax_registration?: ?string, vat_rate?: float|string|null, address?: ?string, primary_color?: ?string}  $data
      */
     public function handle(User $user, array $data, ?string $logoPath = null): Company
     {
@@ -34,6 +35,8 @@ class CreateCompany
                 'email' => $data['email'] ?? null,
                 'phone' => $data['phone'] ?? null,
                 'tpin' => $data['tpin'] ?? null,
+                'tax_registration' => $data['tax_registration'] ?? null,
+                'vat_rate' => ($data['tax_registration'] ?? null) === TaxRegistration::Vat->value ? $data['vat_rate'] : null,
                 'address' => $data['address'] ?? null,
                 'primary_color' => $data['primary_color'] ?? null,
                 'logo_path' => $logoPath,

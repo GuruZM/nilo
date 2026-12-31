@@ -217,6 +217,7 @@ class QuotationController extends Controller
                 'templates' => [],
                 'defaultCurrencyCode' => Company::defaultCurrencyCodeFor($companyId, $request->user()?->current_currency_code),
                 'hasActiveCompany' => $prerequisites->hasActiveCompany(),
+                'taxRegistered' => $prerequisites->hasTaxRegistration(),
                 'prerequisites' => $prerequisites->toArray(),
                 'limitNotice' => $request->session()->get('limit_notice'),
             ]);
@@ -233,6 +234,7 @@ class QuotationController extends Controller
             'clients' => $clients,
             'templates' => $templates,
             'defaultCurrencyCode' => Company::defaultCurrencyCodeFor($companyId, $request->user()?->current_currency_code),
+            'taxPercent' => Company::salesTaxPercentFor($companyId),
             'hasActiveCompany' => true,
             'prerequisites' => $prerequisites->toArray(),
             'limitNotice' => $request->session()->get('limit_notice'),
@@ -257,7 +259,7 @@ class QuotationController extends Controller
         $data = $request->validate([
             ...DocumentRules::quotation($companyId),
             'embed' => ['nullable', 'boolean'],
-        ]);
+        ], DocumentRules::quotationMessages());
 
         $client = Client::query()
             ->where('id', (int) $data['client_id'])
@@ -282,7 +284,7 @@ class QuotationController extends Controller
         $totals = $this->computeTotals(
             $data['items'],
             (float) ($data['quotation_discount'] ?? 0),
-            (float) ($data['tax_percent'] ?? 0),
+            Company::salesTaxPercentFor($companyId),
         );
 
         $company = $user->companies()
@@ -342,16 +344,16 @@ class QuotationController extends Controller
             'title' => ['nullable', 'string', 'max:190'],
             'reference' => ['nullable', 'string', 'max:190'],
             'issue_date' => ['required', 'date'],
-            'valid_until' => ['nullable', 'date', 'after_or_equal:issue_date'],
+            'valid_until' => ['required', 'date', 'after_or_equal:issue_date'],
             'currency_code' => ['required', 'string', 'size:3', Rule::exists('currencies', 'code')],
             'status' => ['required', Rule::in(['draft', 'sent', 'accepted', 'expired'])],
             'notes' => ['nullable', 'string'],
             'terms' => ['nullable', 'string'],
             'quotation_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => DocumentRules::companyTaxPercent($companyId),
             'send_to_client' => ['nullable', 'boolean'],
             ...DocumentRules::items(),
-        ]);
+        ], DocumentRules::quotationMessages());
 
         $clientOk = Client::query()
             ->where('id', (int) $data['client_id'])

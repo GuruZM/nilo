@@ -2,9 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Company;
 use App\Models\DeliveryNote;
 use App\Models\InvoicePayment;
 use App\Models\PurchaseOrder;
+use Closure;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 
@@ -58,7 +60,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'invoice_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::companyTaxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -79,7 +81,9 @@ class DocumentRules
             'reference' => ['nullable', 'string', 'max:190'],
 
             'issue_date' => ['required', 'date'],
-            'valid_until' => ['nullable', 'date', 'after_or_equal:issue_date'],
+
+            /** A price is only an offer until a date, so a quotation always names one. */
+            'valid_until' => ['required', 'date', 'after_or_equal:issue_date'],
 
             'currency_code' => ['required', 'string', 'size:3', self::currencyRule()],
 
@@ -89,7 +93,7 @@ class DocumentRules
             'terms' => ['nullable', 'string'],
 
             'quotation_discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax_percent' => self::companyTaxPercent($companyId),
 
             'send_to_client' => ['nullable', 'boolean'],
 
@@ -262,6 +266,41 @@ class DocumentRules
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
 
             ...ItemColumns::itemRules(),
+        ];
+    }
+
+    /**
+     * The rate on an invoice or quotation belongs to the company, so there is
+     * nothing to submit. A caller that sends one anyway has to agree with it:
+     * saving another rate than the one asked for would change what the document
+     * says about tax without anyone being told.
+     *
+     * @return array<int, mixed>
+     */
+    public static function companyTaxPercent(int $companyId): array
+    {
+        return [
+            'nullable',
+            'numeric',
+            function (string $attribute, mixed $value, Closure $fail) use ($companyId): void {
+                $rate = Company::salesTaxPercentFor($companyId);
+
+                if (is_numeric($value) && abs((float) $value - $rate) > 0.001) {
+                    $fail($rate > 0
+                        ? "This company charges VAT at {$rate}%, which is set under Companies. Leave the tax rate out, or send {$rate}."
+                        : 'This company is not VAT registered, so its documents carry no VAT. Leave the tax rate out, or send 0.');
+                }
+            },
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function quotationMessages(): array
+    {
+        return [
+            'valid_until.required' => 'Pick the date this quotation is valid until.',
         ];
     }
 
