@@ -47,6 +47,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/subscription/enterprise', [EnterpriseInquiryController::class, 'store'])->name('subscription.enterprise.store');
 });
 
+// The "What's new" dialog, which people without a plan see too
+Route::post('system-update/close', SystemUpdateController::class)
+    ->middleware(['auth', 'verified'])
+    ->name('system-update.close');
+
 /*
  * DPO's own callbacks, deliberately outside `auth`. DPO holds a transaction for
  * up to 24 hours against a 2 hour session, and some mobile money flows finish
@@ -104,9 +109,6 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 // Main app routes (auth + verified + subscription required)
 Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     Route::get('dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
-
-    // The "System update" dialog
-    Route::post('system-update/close', SystemUpdateController::class)->name('system-update.close');
 
     // Company management
     Route::get('companies', [\App\Http\Controllers\CompanyController::class, 'index'])->name('companies.index');

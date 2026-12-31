@@ -59,12 +59,25 @@ export interface NotificationFeed {
     items: NotificationItem[];
 }
 
-/** A change to Nilo that needs the user, shown in a dialog after sign-in. */
-export interface SystemUpdate {
-    key: string;
+/** One release's entry from config/whats_new.php. */
+export interface UpdateNote {
+    id: number;
+    date: string;
     title: string;
     points: string[];
-    action_label: string;
+}
+
+/** What changed in Nilo, shown in a dialog after sign-in. */
+export interface SystemUpdate {
+    title: string;
+    /** What a change needs from the user; empty when there is only news. */
+    points: string[];
+    /** Null when there is nothing for the user to do. */
+    action_label: string | null;
+    /** Newest first. */
+    notes: UpdateNote[];
+    /** The newest entry there was; sent back when the dialog closes. */
+    through: number;
 }
 
 export interface SharedData {
@@ -73,7 +86,7 @@ export interface SharedData {
     appVersion: string;
     /** Live alerts for the bell in the top bar; null for guests. */
     notifications: NotificationFeed | null;
-    /** Null once it is dealt with, or closed until the next sign-in. */
+    /** Null when there is nothing the user has not been told. */
     systemUpdate: SystemUpdate | null;
     /** Mirrored into the `csrf-token` meta tag on every visit; see lib/csrf.ts. */
     csrfToken: string;

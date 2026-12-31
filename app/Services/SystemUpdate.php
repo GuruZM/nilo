@@ -5,19 +5,21 @@ namespace App\Services;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * A change to Nilo that needs something from the user, told in a dialog once
- * they are signed in.
+ * What changed in Nilo, told in one dialog once the user is signed in.
  *
- * Holds one update at a time, written here rather than in a table: the words
- * and the test for who still needs it belong to the release that caused it.
- * The dialog only draws what this returns, so the next update replaces the
- * key, the test and the words.
+ * Two kinds of news share it. The entries in config/whats_new.php are shown
+ * once to everyone. A change that needs something from the user is written
+ * here instead and comes back at each sign-in until it is done; the words and
+ * the test for who still needs it belong to the release that caused it, so
+ * the next one replaces the key, the test and the words. When both are due,
+ * the one that needs the user leads and the rest follow in the same dialog.
  *
- * This one: tax is set once per company as TOT, VAT or None, and a quotation
- * always has an end date.
+ * The one here now: tax is set once per company as TOT, VAT or None, and a
+ * quotation always has an end date.
  */
 class SystemUpdate
 {
@@ -32,17 +34,66 @@ class SystemUpdate
     /** How many companies are named before the rest are counted. */
     private const NAMED = 3;
 
+    /** The number of the newest entry, which someone joining today starts from. */
+    public static function latest(): int
+    {
+        return (int) collect(config('whats_new'))->keys()->max();
+    }
+
     /**
-     * @return array{key: string, title: string, points: list<string>, action_label: string}|null
+     * @return array{title: string, points: list<string>, action_label: string|null, notes: list<array{id: int, date: string, title: string, points: list<string>}>, through: int}|null
      */
     public function for(Request $request): ?array
     {
         $user = $request->user();
 
-        if (! $user || $request->session()->get(self::CLOSED) === self::KEY) {
+        if (! $user) {
             return null;
         }
 
+        $closed = $request->session()->get(self::CLOSED) === self::KEY;
+        $action = $closed ? null : $this->action($user);
+        $notes = $this->unseenNotes($user, $closed || $action ? self::KEY : null);
+
+        if (! $action && $notes === []) {
+            return null;
+        }
+
+        return [
+            ...$action ?? ['title' => "What's new in Nilo", 'points' => [], 'action_label' => null],
+            'notes' => $notes,
+            'through' => self::latest(),
+        ];
+    }
+
+    /**
+     * Remember what the dialog told the user: the entries for good, and the
+     * change that needs them until the next sign-in.
+     *
+     * @param  int  $through  The newest entry when the dialog was drawn, so one released since is still told.
+     */
+    public function close(Request $request, int $through): void
+    {
+        $user = $request->user();
+
+        if ($this->action($user)) {
+            $request->session()->put(self::CLOSED, self::KEY);
+        }
+
+        $seen = min($through, self::latest());
+
+        if ($seen > $user->updates_seen) {
+            $user->forceFill(['updates_seen' => $seen])->save();
+        }
+    }
+
+    /**
+     * The change that needs the user, or null when it doesn't.
+     *
+     * @return array{title: string, points: list<string>, action_label: string}|null
+     */
+    private function action(User $user): ?array
+    {
         /** Without a plan the button would lead to the plans page instead. */
         if (! $user->hasActiveSubscription()) {
             return null;
@@ -57,7 +108,6 @@ class SystemUpdate
         $one = $names->count() === 1;
 
         return [
-            'key' => self::KEY,
             'title' => 'Choose TOT, VAT or None for your '.($one ? 'company' : 'companies'),
             'points' => [
                 'Tax is now set once for each company, not on every invoice or quotation. If you choose VAT, Nilo also asks for the rate.',
@@ -68,9 +118,26 @@ class SystemUpdate
         ];
     }
 
-    public function close(Request $request): void
+    /**
+     * The entries the user has not been shown, newest first.
+     *
+     * @param  string|null  $toldBy  Leaves out the entry this update already tells.
+     * @return list<array{id: int, date: string, title: string, points: list<string>}>
+     */
+    private function unseenNotes(User $user, ?string $toldBy): array
     {
-        $request->session()->put(self::CLOSED, self::KEY);
+        return collect(config('whats_new'))
+            ->filter(fn (array $note, int $id): bool => $id > $user->updates_seen)
+            ->reject(fn (array $note): bool => $toldBy !== null && ($note['told_by'] ?? null) === $toldBy)
+            ->sortKeysDesc()
+            ->map(fn (array $note, int $id): array => [
+                'id' => $id,
+                'date' => Carbon::parse($note['date'])->format('j F Y'),
+                'title' => $note['title'],
+                'points' => $note['points'],
+            ])
+            ->values()
+            ->all();
     }
 
     /**
