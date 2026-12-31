@@ -110,6 +110,11 @@ it('leaves formatting amounts to the shared helper', function (string $page) {
     'settings/invoicetemplates/builder.tsx',
 ]);
 
+it('puts separators on the dashboard chart\'s axis', function () {
+    expect(file_get_contents(__DIR__.'/../../resources/js/pages/dashboard.tsx'))
+        ->toMatch('/<YAxis(?:(?!\/>).)*tickFormatter=\{axisAmount\}/s');
+});
+
 it('takes every typed amount through the amount field', function (string $file, array $fields) {
     $source = file_get_contents(__DIR__.'/../../resources/js/'.$file);
 

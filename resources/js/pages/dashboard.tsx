@@ -73,6 +73,7 @@ import {
     useActiveCurrency,
     useMoney,
 } from '@/components/money';
+import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type DashboardStats = {
@@ -186,12 +187,19 @@ function compactAmount(n: number): string {
         return '0';
     }
     if (Math.abs(n) >= 1_000_000) {
-        return `${(n / 1_000_000).toFixed(1)}m`;
+        return `${formatAmount(n / 1_000_000, 1)}m`;
     }
     if (Math.abs(n) >= 1_000) {
-        return `${(n / 1_000).toFixed(1)}k`;
+        return `${formatAmount(n / 1_000, 1)}k`;
     }
     return String(Math.round(n));
+}
+
+/** Chart axis figures: whole amounts in full until they outgrow the axis. */
+function axisAmount(n: number): string {
+    return Math.abs(n) >= 10_000_000
+        ? compactAmount(n)
+        : formatAmount(n, Number.isInteger(n) ? 0 : 2);
 }
 
 export default function Dashboard() {
@@ -1107,7 +1115,8 @@ function MonthlyTrendCard({
                             tick={{ fontSize: 11 }}
                             tickLine={false}
                             axisLine={false}
-                            width={56}
+                            tickFormatter={axisAmount}
+                            width={72}
                         />
                         <Tooltip
                             contentStyle={TOOLTIP_STYLE}
