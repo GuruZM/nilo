@@ -50,6 +50,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 
@@ -202,31 +203,31 @@ export default function ClientsIndex({
                                 ? `Clients • ${activeCompanyName}`
                                 : 'Clients'
                         }
-                        value={`${clients.length}`}
+                        value={formatCount(clients.length)}
                         icon={Users}
                         sub={
                             query.trim()
-                                ? `${visibleClients.length} matching “${query.trim()}”`
+                                ? `${formatCount(visibleClients.length)} matching “${query.trim()}”`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="With email"
-                        value={`${totals.withEmail}`}
+                        value={formatCount(totals.withEmail)}
                         icon={Mail}
                         sub={
                             hasClients
-                                ? `${clients.length - totals.withEmail} cannot be invoiced by email`
+                                ? `${formatCount(clients.length - totals.withEmail)} cannot be invoiced by email`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="With TPIN"
-                        value={`${totals.withTpin}`}
+                        value={formatCount(totals.withTpin)}
                         icon={IdCard}
                         sub={
                             hasClients
-                                ? `${clients.length - totals.withTpin} missing tax details`
+                                ? `${formatCount(clients.length - totals.withTpin)} missing tax details`
                                 : undefined
                         }
                     />
@@ -244,8 +245,8 @@ export default function ClientsIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasClients && query.trim()
-                                    ? `${visibleClients.length} of ${clients.length} shown`
-                                    : `${clients.length} total`}
+                                    ? `${formatCount(visibleClients.length)} of ${formatCount(clients.length)} shown`
+                                    : `${formatCount(clients.length)} total`}
                             </div>
                         </div>
                     </div>

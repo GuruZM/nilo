@@ -26,6 +26,7 @@ import {
 
 import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -214,7 +215,7 @@ export default function ReceiptsIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedReceipts.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedReceipts.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -271,11 +272,11 @@ export default function ReceiptsIndex({
                                 ? `Receipts • ${activeCompanyName}`
                                 : 'Receipts'
                         }
-                        value={`${receipts.length}`}
+                        value={formatCount(receipts.length)}
                         icon={Receipt}
                         sub={
                             hasReceipts
-                                ? `${totals.againstInvoice} against an invoice • ${totals.standalone} standalone`
+                                ? `${formatCount(totals.againstInvoice)} against an invoice • ${formatCount(totals.standalone)} standalone`
                                 : undefined
                         }
                     />
@@ -300,7 +301,7 @@ export default function ReceiptsIndex({
                     />
                     <StatTile
                         title="Standalone"
-                        value={`${totals.standalone}`}
+                        value={formatCount(totals.standalone)}
                         icon={HandCoins}
                         sub={
                             hasReceipts
@@ -322,8 +323,8 @@ export default function ReceiptsIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasReceipts && isFiltered
-                                    ? `${rangeLabel} of ${visibleReceipts.length} matching • ${receipts.length} total`
-                                    : `${rangeLabel} of ${receipts.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleReceipts.length)} matching • ${formatCount(receipts.length)} total`
+                                    : `${rangeLabel} of ${formatCount(receipts.length)} total`}
                             </div>
                         </div>
                     </div>

@@ -12,7 +12,7 @@ import {
 } from '@/components/dashboard/primitives';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { formatMoney, formatPrice } from '@/lib/money';
+import { formatCount, formatMoney, formatPrice } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { Plan, UsageData, type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -118,7 +118,8 @@ function UsageTile({
             <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">{label}</div>
                 <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                    {used} of {isUnlimited ? 'unlimited' : limit} used
+                    {formatCount(used)} of{' '}
+                    {isUnlimited ? 'unlimited' : formatCount(limit)} used
                 </div>
             </div>
         </SoftTile>

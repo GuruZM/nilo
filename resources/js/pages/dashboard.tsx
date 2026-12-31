@@ -73,7 +73,7 @@ import {
     useActiveCurrency,
     useMoney,
 } from '@/components/money';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type DashboardStats = {
@@ -372,25 +372,25 @@ export default function Dashboard() {
             key: 'documents',
             title: 'Documents',
             icon: Files,
-            badge: documentTotal.toLocaleString(),
+            badge: formatCount(documentTotal),
         },
         {
             key: 'clients',
             title: 'Clients',
             icon: Users,
-            badge: (modules?.clients ?? 0).toLocaleString(),
+            badge: formatCount(modules?.clients ?? 0),
         },
         {
             key: 'suppliers',
             title: 'Suppliers',
             icon: Factory,
-            badge: (modules?.suppliers ?? 0).toLocaleString(),
+            badge: formatCount(modules?.suppliers ?? 0),
         },
         {
             key: 'companies',
             title: 'Companies',
             icon: Building2,
-            badge: (modules?.companies ?? 0).toLocaleString(),
+            badge: formatCount(modules?.companies ?? 0),
         },
         {
             key: 'settings',
@@ -869,7 +869,7 @@ function OptionsPanel({
                             ) : null}
                             {option.count !== undefined ? (
                                 <span className="text-sm font-semibold text-muted-foreground tabular-nums group-hover:text-brand-700 dark:group-hover:text-brand-200">
-                                    {option.count.toLocaleString()}
+                                    {formatCount(option.count)}
                                 </span>
                             ) : null}
                         </Link>
@@ -930,11 +930,6 @@ function StatsGrid({
     money: (n: number, code?: string) => React.ReactNode;
     statSeries?: Charts['stat_series'];
 }) {
-    const intFmt = React.useCallback(
-        (n: number) => Math.round(n).toLocaleString(),
-        [],
-    );
-
     return (
         <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
@@ -942,7 +937,7 @@ function StatsGrid({
                 title="Paid revenue"
                 value={stats?.paid_revenue ?? 0}
                 formatValue={money}
-                sub={`${stats?.paid_count ?? 0} invoices`}
+                sub={`${formatCount(stats?.paid_count ?? 0)} invoices`}
                 series={statSeries?.paid ?? []}
                 color={CHART_PAID}
                 icon={Wallet}
@@ -952,7 +947,7 @@ function StatsGrid({
                 title="Pending revenue"
                 value={stats?.pending_revenue ?? 0}
                 formatValue={money}
-                sub={`${stats?.pending_count ?? 0} invoices`}
+                sub={`${formatCount(stats?.pending_count ?? 0)} invoices`}
                 series={statSeries?.pending ?? []}
                 color={STAT_AMBER}
                 icon={Clock3}
@@ -972,8 +967,8 @@ function StatsGrid({
                 gradientId="sc-clients"
                 title="Clients"
                 value={stats?.client_count ?? 0}
-                formatValue={intFmt}
-                sub={`${stats?.total_invoices ?? 0} invoices total`}
+                formatValue={formatCount}
+                sub={`${formatCount(stats?.total_invoices ?? 0)} invoices total`}
                 series={statSeries?.clients ?? []}
                 color={CHART_PAID}
                 icon={Users}
@@ -1042,7 +1037,7 @@ function PaidPendingCard({
                                 formatter={(value, name, props) => {
                                     const rev = props?.payload?.revenue ?? 0;
                                     return [
-                                        `${value} • ${moneyText(rev)}`,
+                                        `${formatCount(Number(value))} • ${moneyText(rev)}`,
                                         name,
                                     ];
                                 }}
@@ -1300,7 +1295,7 @@ function DayDetailsDialog({
                     <DialogTitle>Due on {selectedDay}</DialogTitle>
                     <DialogDescription>
                         {selectedEvents.length
-                            ? `${selectedEvents.length} invoice(s) due this day.`
+                            ? `${formatCount(selectedEvents.length)} invoice(s) due this day.`
                             : 'No invoices due on this day.'}
                     </DialogDescription>
                 </DialogHeader>

@@ -14,7 +14,7 @@ import {
 } from '@/components/dashboard/primitives';
 import NiloSpinner from '@/components/nilo-spinner';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
-import { formatMoney } from '@/lib/money';
+import { formatCount, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, Plan } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -156,7 +156,7 @@ export default function UserShow({ user, plans }: UserShowProps) {
                             />
                             <TotalRow
                                 label="Companies"
-                                value={user.owned_companies.length}
+                                value={formatCount(user.owned_companies.length)}
                             />
                         </SoftTile>
 

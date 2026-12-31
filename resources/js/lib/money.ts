@@ -43,6 +43,11 @@ export function formatQuantity(quantity: Numeric): string {
     return formatAmount(quantity, 2);
 }
 
+/** A plain count, whole and with separators: 1,250 */
+export function formatCount(count: Numeric): string {
+    return formatAmount(count, 0);
+}
+
 function currencyParts(code: string): { symbol: string; precision: number } {
     const intl = new Intl.NumberFormat('en-US', {
         style: 'currency',

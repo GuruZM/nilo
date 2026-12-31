@@ -1,3 +1,4 @@
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import {
@@ -633,7 +634,7 @@ export function StatTile({
                         {title}
                     </div>
                     <div className="mt-1 truncate text-xl tracking-tight tabular-nums sm:text-2xl">
-                        {value}
+                        {typeof value === 'number' ? formatCount(value) : value}
                     </div>
                 </div>
 

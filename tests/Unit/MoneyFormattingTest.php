@@ -34,6 +34,8 @@ it('writes amounts with thousands separators and the currency\'s decimals', func
     'nothing yet' => ['money.formatAmount(null)', '0.00'],
     'not a number' => ['money.formatAmount(NaN)', '0.00'],
     'a quantity' => ['money.formatQuantity(12500)', '12,500.00'],
+    'a count on a card' => ['money.formatCount(12500)', '12,500'],
+    'a count of nothing yet' => ['money.formatCount(undefined)', '0'],
     'kwacha on the billing screens' => ["money.formatMoney('1250')", 'K1,250.00'],
     'dollars' => ["money.formatMoney(1250.5, 'usd')", '$1,250.50'],
     'yen' => ["money.formatMoney(125000, 'JPY')", '¥125,000'],
@@ -109,6 +111,40 @@ it('leaves formatting amounts to the shared helper', function (string $page) {
     'subscription/select.tsx',
     'settings/invoicetemplates/builder.tsx',
 ]);
+
+/**
+ * A card shows a count through the helper too, so the client tile and the
+ * revenue tile beside it are written the same way.
+ */
+it('puts separators on every stat card', function (string $page) {
+    $source = file_get_contents(__DIR__.'/../../resources/js/pages/'.$page);
+
+    expect($source)
+        ->toContain('<StatTile')
+        ->toContain('formatCount(')
+        ->not->toMatch('/\$\{(?:\w+\.length|(?:totals|activeTotals|allTotals)\.\w+|stats\?\.\w+ \?\? 0)\}/')
+        ->not->toMatch('/\bvalue: stats\.\w+,/');
+})->with([
+    'dashboard.tsx',
+    'admin/dashboard.tsx',
+    'Companies/Index.tsx',
+    'Clients/Index.tsx',
+    'Suppliers/Index.tsx',
+    'Invoices/Index.tsx',
+    'Quotations/Index.tsx',
+    'CreditNotes/Index.tsx',
+    'PurchaseOrders/Index.tsx',
+    'DeliveryNotes/Index.tsx',
+    'Receipts/Index.tsx',
+]);
+
+it('puts separators on the company cards', function () {
+    expect(file_get_contents(__DIR__.'/../../resources/js/pages/Companies/Index.tsx'))
+        ->toContain('<Money amount={Number(company.paid_revenue ?? 0)} />')
+        ->toContain('<Money amount={Number(company.pending_revenue ?? 0)} />')
+        ->toContain('{formatCount(company.clients_count)}')
+        ->toContain('{formatCount(company.total_invoices)}');
+});
 
 it('puts separators on the dashboard chart\'s axis', function () {
     expect(file_get_contents(__DIR__.'/../../resources/js/pages/dashboard.tsx'))
