@@ -31,6 +31,7 @@ import {
 import { Money } from '@/components/money';
 
 import { Badge } from '@/components/ui/badge';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -194,7 +195,7 @@ export default function QuotationsIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedQuotations.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedQuotations.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -256,21 +257,21 @@ export default function QuotationsIndex({
                                 ? `Quotations • ${activeCompanyName}`
                                 : 'Quotations'
                         }
-                        value={`${quotations.length}`}
+                        value={formatCount(quotations.length)}
                         icon={FileSignature}
                         sub={
                             hasQuotations
-                                ? `${totals.draft} draft • ${totals.sent} sent`
+                                ? `${formatCount(totals.draft)} draft • ${formatCount(totals.sent)} sent`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Accepted"
-                        value={`${totals.accepted}`}
+                        value={formatCount(totals.accepted)}
                         icon={CheckCircle2}
                         sub={
                             totals.expired
-                                ? `${totals.expired} expired`
+                                ? `${formatCount(totals.expired)} expired`
                                 : hasQuotations
                                   ? 'Nothing expired'
                                   : undefined
@@ -287,7 +288,7 @@ export default function QuotationsIndex({
                         icon={BadgeDollarSign}
                         sub={
                             hasQuotations
-                                ? `Across ${quotations.length} quotation${quotations.length === 1 ? '' : 's'}`
+                                ? `Across ${formatCount(quotations.length)} quotation${quotations.length === 1 ? '' : 's'}`
                                 : undefined
                         }
                     />
@@ -305,8 +306,8 @@ export default function QuotationsIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasQuotations && isFiltered
-                                    ? `${rangeLabel} of ${visibleQuotations.length} matching • ${quotations.length} total`
-                                    : `${rangeLabel} of ${quotations.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleQuotations.length)} matching • ${formatCount(quotations.length)} total`
+                                    : `${rangeLabel} of ${formatCount(quotations.length)} total`}
                             </div>
                         </div>
                     </div>
@@ -393,6 +394,7 @@ function QuotationTable({
                         <th className="px-3 pb-1 font-medium">Quotation</th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -463,14 +465,12 @@ function QuotationRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(quotation.total ?? 0)}
-                        code={quotation.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(quotation.total ?? 0)}
+                    code={quotation.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

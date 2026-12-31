@@ -159,7 +159,7 @@ export default function PaymentsIndex({
                                         <th className="px-3 pb-1 font-medium">
                                             Plan
                                         </th>
-                                        <th className="px-3 pb-1 font-medium">
+                                        <th className="px-3 pb-1 text-right font-medium">
                                             Amount
                                         </th>
                                         <th className="px-3 pb-1 font-medium">
@@ -211,7 +211,7 @@ export default function PaymentsIndex({
                                             <td
                                                 className={cn(
                                                     tableCellClass,
-                                                    'font-semibold tabular-nums',
+                                                    'text-right font-semibold tabular-nums',
                                                 )}
                                             >
                                                 {formatMoney(

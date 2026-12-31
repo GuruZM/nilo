@@ -5,6 +5,7 @@ import {
 } from '@/components/dashboard/primitives';
 import NiloSpinner from '@/components/nilo-spinner';
 import { GateShell } from '@/components/subscription/gate-shell';
+import { formatPrice } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { Plan, SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -16,10 +17,10 @@ interface SelectProps {
     currentPlan: Plan | null;
 }
 
-function formatPrice(price: string): string {
-    const amount = parseFloat(price);
-
-    return amount === 0 ? 'Free' : `K${amount.toLocaleString()}`;
+function planPrice(plan: Plan): string {
+    return parseFloat(plan.price) === 0
+        ? 'Free'
+        : formatPrice(plan.price, plan.currency_code);
 }
 
 const PLAN_ICONS: Record<
@@ -118,7 +119,7 @@ export default function Select({ plans, currentPlan }: SelectProps) {
                                 ) : (
                                     <>
                                         <span className="text-3xl tracking-tight tabular-nums">
-                                            {formatPrice(plan.price)}
+                                            {planPrice(plan)}
                                         </span>
                                         {parseFloat(plan.price) > 0 ? (
                                             <span className="text-sm text-muted-foreground">

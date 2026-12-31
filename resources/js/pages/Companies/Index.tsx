@@ -60,6 +60,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 
@@ -341,12 +342,12 @@ export default function CompaniesIndex({
                                 ? `Clients • ${activeCompany.name}`
                                 : 'Clients'
                         }
-                        value={`${activeTotals.clients}`}
+                        value={formatCount(activeTotals.clients)}
                         icon={Building2}
                         sub={
                             activeCompany
-                                ? `Invoices: ${activeTotals.invoices} • All companies: ${allTotals.clients} clients`
-                                : `All companies: ${allTotals.clients} clients • ${allTotals.invoices} invoices`
+                                ? `Invoices: ${formatCount(activeTotals.invoices)} • All companies: ${formatCount(allTotals.clients)} clients`
+                                : `All companies: ${formatCount(allTotals.clients)} clients • ${formatCount(allTotals.invoices)} invoices`
                         }
                     />
                 </div>
@@ -363,8 +364,8 @@ export default function CompaniesIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasCompanies && query.trim()
-                                    ? `${visibleCompanies.length} of ${companies.length} shown`
-                                    : `${companies.length} total`}
+                                    ? `${formatCount(visibleCompanies.length)} of ${formatCount(companies.length)} shown`
+                                    : `${formatCount(companies.length)} total`}
                             </div>
                         </div>
                     </div>
@@ -584,7 +585,7 @@ function CompanyCard({
                 <div className="rounded-2xl bg-muted/50 p-3 dark:bg-white/5">
                     <div className="text-xs text-muted-foreground">Clients</div>
                     <div className="mt-1 text-sm font-semibold tabular-nums">
-                        {company.clients_count ?? 0}
+                        {formatCount(company.clients_count)}
                     </div>
                 </div>
 
@@ -593,7 +594,7 @@ function CompanyCard({
                         Invoices
                     </div>
                     <div className="mt-1 text-sm font-semibold tabular-nums">
-                        {company.total_invoices ?? 0}
+                        {formatCount(company.total_invoices)}
                     </div>
                 </div>
             </div>
@@ -647,7 +648,7 @@ function CompanyCard({
                         <span className="block text-xs text-muted-foreground">
                             {documents.length === 0
                                 ? 'None uploaded yet'
-                                : `${documents.length} ${documents.length === 1 ? 'document' : 'documents'}`}
+                                : `${formatCount(documents.length)} ${documents.length === 1 ? 'document' : 'documents'}`}
                         </span>
                     </span>
 
@@ -772,7 +773,7 @@ function ComplianceModal({
                         <DialogDescription>
                             {documentCount === 0
                                 ? `Nothing uploaded for ${company.name} yet.`
-                                : `${documentCount} stored for ${company.name}.`}{' '}
+                                : `${formatCount(documentCount)} stored for ${company.name}.`}{' '}
                             Files are private and only reachable by members of
                             this company.
                         </DialogDescription>

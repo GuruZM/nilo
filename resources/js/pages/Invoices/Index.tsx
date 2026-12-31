@@ -31,6 +31,7 @@ import {
 import { Money } from '@/components/money';
 
 import { Badge } from '@/components/ui/badge';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -199,7 +200,7 @@ export default function InvoicesIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedInvoices.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedInvoices.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -261,21 +262,21 @@ export default function InvoicesIndex({
                                 ? `Invoices • ${activeCompanyName}`
                                 : 'Invoices'
                         }
-                        value={`${invoices.length}`}
+                        value={formatCount(invoices.length)}
                         icon={FileText}
                         sub={
                             hasInvoices
-                                ? `${totals.draft} draft • ${totals.sent} sent`
+                                ? `${formatCount(totals.draft)} draft • ${formatCount(totals.sent)} sent`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Paid"
-                        value={`${totals.paid}`}
+                        value={formatCount(totals.paid)}
                         icon={CheckCircle2}
                         sub={
                             totals.overdue
-                                ? `${totals.overdue} overdue`
+                                ? `${formatCount(totals.overdue)} overdue`
                                 : hasInvoices
                                   ? 'Nothing overdue'
                                   : undefined
@@ -292,7 +293,7 @@ export default function InvoicesIndex({
                         icon={BadgeDollarSign}
                         sub={
                             hasInvoices
-                                ? `Across ${invoices.length} invoice${invoices.length === 1 ? '' : 's'}`
+                                ? `Across ${formatCount(invoices.length)} invoice${invoices.length === 1 ? '' : 's'}`
                                 : undefined
                         }
                     />
@@ -310,8 +311,8 @@ export default function InvoicesIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasInvoices && isFiltered
-                                    ? `${rangeLabel} of ${visibleInvoices.length} matching • ${invoices.length} total`
-                                    : `${rangeLabel} of ${invoices.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleInvoices.length)} matching • ${formatCount(invoices.length)} total`
+                                    : `${rangeLabel} of ${formatCount(invoices.length)} total`}
                             </div>
                         </div>
                     </div>
@@ -398,6 +399,7 @@ function InvoiceTable({
                         <th className="px-3 pb-1 font-medium">Invoice</th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -468,14 +470,12 @@ function InvoiceRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(invoice.total ?? 0)}
-                        code={invoice.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(invoice.total ?? 0)}
+                    code={invoice.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

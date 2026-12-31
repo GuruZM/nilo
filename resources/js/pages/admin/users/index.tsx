@@ -11,6 +11,7 @@ import {
     type PaginationLink,
 } from '@/components/dashboard/primitives';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -223,7 +224,9 @@ export default function UsersIndex({ users, filters, plans }: UsersIndexProps) {
                                                     'tabular-nums',
                                                 )}
                                             >
-                                                {user.owned_companies_count}
+                                                {formatCount(
+                                                    user.owned_companies_count,
+                                                )}
                                             </td>
 
                                             <td

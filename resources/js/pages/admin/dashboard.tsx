@@ -7,6 +7,7 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatCount, formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import {
@@ -52,25 +53,25 @@ export default function Dashboard({
     const statCards = [
         {
             label: 'Total Users',
-            value: stats.totalUsers,
+            value: formatCount(stats.totalUsers),
             icon: Users,
             href: '/admin/users',
         },
         {
             label: 'Pending Payments',
-            value: stats.pendingPayments,
+            value: formatCount(stats.pendingPayments),
             icon: CreditCard,
             href: '/admin/payments',
         },
         {
             label: 'Total Revenue',
-            value: `K${Number(stats.confirmedRevenue).toLocaleString()}`,
+            value: formatMoney(stats.confirmedRevenue),
             icon: DollarSign,
             href: '/admin/payments?status=confirmed',
         },
         {
             label: 'Pending Inquiries',
-            value: stats.pendingInquiries,
+            value: formatCount(stats.pendingInquiries),
             icon: MessageSquare,
             href: '/admin/inquiries',
         },
@@ -133,7 +134,9 @@ export default function Dashboard({
                                                 {plan.name}
                                             </span>
                                             <span className="text-sm font-semibold tabular-nums">
-                                                {plan.subscriptions_count}
+                                                {formatCount(
+                                                    plan.subscriptions_count,
+                                                )}
                                             </span>
                                         </div>
                                         <div className="h-1.5 overflow-hidden rounded-full bg-muted dark:bg-white/10">

@@ -73,6 +73,7 @@ import {
     useActiveCurrency,
     useMoney,
 } from '@/components/money';
+import { formatAmount, formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type DashboardStats = {
@@ -186,12 +187,19 @@ function compactAmount(n: number): string {
         return '0';
     }
     if (Math.abs(n) >= 1_000_000) {
-        return `${(n / 1_000_000).toFixed(1)}m`;
+        return `${formatAmount(n / 1_000_000, 1)}m`;
     }
     if (Math.abs(n) >= 1_000) {
-        return `${(n / 1_000).toFixed(1)}k`;
+        return `${formatAmount(n / 1_000, 1)}k`;
     }
     return String(Math.round(n));
+}
+
+/** Chart axis figures: whole amounts in full until they outgrow the axis. */
+function axisAmount(n: number): string {
+    return Math.abs(n) >= 10_000_000
+        ? compactAmount(n)
+        : formatAmount(n, Number.isInteger(n) ? 0 : 2);
 }
 
 export default function Dashboard() {
@@ -364,25 +372,25 @@ export default function Dashboard() {
             key: 'documents',
             title: 'Documents',
             icon: Files,
-            badge: documentTotal.toLocaleString(),
+            badge: formatCount(documentTotal),
         },
         {
             key: 'clients',
             title: 'Clients',
             icon: Users,
-            badge: (modules?.clients ?? 0).toLocaleString(),
+            badge: formatCount(modules?.clients ?? 0),
         },
         {
             key: 'suppliers',
             title: 'Suppliers',
             icon: Factory,
-            badge: (modules?.suppliers ?? 0).toLocaleString(),
+            badge: formatCount(modules?.suppliers ?? 0),
         },
         {
             key: 'companies',
             title: 'Companies',
             icon: Building2,
-            badge: (modules?.companies ?? 0).toLocaleString(),
+            badge: formatCount(modules?.companies ?? 0),
         },
         {
             key: 'settings',
@@ -861,7 +869,7 @@ function OptionsPanel({
                             ) : null}
                             {option.count !== undefined ? (
                                 <span className="text-sm font-semibold text-muted-foreground tabular-nums group-hover:text-brand-700 dark:group-hover:text-brand-200">
-                                    {option.count.toLocaleString()}
+                                    {formatCount(option.count)}
                                 </span>
                             ) : null}
                         </Link>
@@ -922,11 +930,6 @@ function StatsGrid({
     money: (n: number, code?: string) => React.ReactNode;
     statSeries?: Charts['stat_series'];
 }) {
-    const intFmt = React.useCallback(
-        (n: number) => Math.round(n).toLocaleString(),
-        [],
-    );
-
     return (
         <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
@@ -934,7 +937,7 @@ function StatsGrid({
                 title="Paid revenue"
                 value={stats?.paid_revenue ?? 0}
                 formatValue={money}
-                sub={`${stats?.paid_count ?? 0} invoices`}
+                sub={`${formatCount(stats?.paid_count ?? 0)} invoices`}
                 series={statSeries?.paid ?? []}
                 color={CHART_PAID}
                 icon={Wallet}
@@ -944,7 +947,7 @@ function StatsGrid({
                 title="Pending revenue"
                 value={stats?.pending_revenue ?? 0}
                 formatValue={money}
-                sub={`${stats?.pending_count ?? 0} invoices`}
+                sub={`${formatCount(stats?.pending_count ?? 0)} invoices`}
                 series={statSeries?.pending ?? []}
                 color={STAT_AMBER}
                 icon={Clock3}
@@ -964,8 +967,8 @@ function StatsGrid({
                 gradientId="sc-clients"
                 title="Clients"
                 value={stats?.client_count ?? 0}
-                formatValue={intFmt}
-                sub={`${stats?.total_invoices ?? 0} invoices total`}
+                formatValue={formatCount}
+                sub={`${formatCount(stats?.total_invoices ?? 0)} invoices total`}
                 series={statSeries?.clients ?? []}
                 color={CHART_PAID}
                 icon={Users}
@@ -1034,7 +1037,7 @@ function PaidPendingCard({
                                 formatter={(value, name, props) => {
                                     const rev = props?.payload?.revenue ?? 0;
                                     return [
-                                        `${value} • ${moneyText(rev)}`,
+                                        `${formatCount(Number(value))} • ${moneyText(rev)}`,
                                         name,
                                     ];
                                 }}
@@ -1107,7 +1110,8 @@ function MonthlyTrendCard({
                             tick={{ fontSize: 11 }}
                             tickLine={false}
                             axisLine={false}
-                            width={56}
+                            tickFormatter={axisAmount}
+                            width={72}
                         />
                         <Tooltip
                             contentStyle={TOOLTIP_STYLE}
@@ -1291,7 +1295,7 @@ function DayDetailsDialog({
                     <DialogTitle>Due on {selectedDay}</DialogTitle>
                     <DialogDescription>
                         {selectedEvents.length
-                            ? `${selectedEvents.length} invoice(s) due this day.`
+                            ? `${formatCount(selectedEvents.length)} invoice(s) due this day.`
                             : 'No invoices due on this day.'}
                     </DialogDescription>
                 </DialogHeader>

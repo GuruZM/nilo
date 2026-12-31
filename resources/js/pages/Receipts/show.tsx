@@ -16,13 +16,13 @@ import {
     Panel,
     PanelHeader,
     PillButton,
-    SoftTile,
     pillButtonClass,
+    SoftTile,
 } from '@/components/dashboard/primitives';
+import { formatMoneyText, Money, useCurrency } from '@/components/money';
 import SendDocumentButton from '@/components/send-document-button';
 import { Badge } from '@/components/ui/badge';
 import AppLayout from '@/layouts/app-layout';
-import { formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types/index.d';
 
 type ReceiptData = {
@@ -79,6 +79,7 @@ export default function ReceiptShow({ receipt }: { receipt: ReceiptData }) {
 
     const label = receipt.number ?? `Receipt #${receipt.id}`;
     const standalone = !receipt.invoice;
+    const currency = useCurrency(receipt.currency_code);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Receipts', href: '/receipts' },
@@ -100,7 +101,7 @@ export default function ReceiptShow({ receipt }: { receipt: ReceiptData }) {
      */
     const remove = () => {
         const consequence = receipt.invoice
-            ? `This will put ${formatMoney(receipt.amount, receipt.currency_code)} back onto invoice ${receipt.invoice.number}.`
+            ? `This will put ${formatMoneyText(receipt.amount, currency)} back onto invoice ${receipt.invoice.number}.`
             : 'This receipt will be removed permanently.';
 
         if (!window.confirm(`Remove ${label}?\n\n${consequence}`)) {
@@ -247,10 +248,10 @@ export default function ReceiptShow({ receipt }: { receipt: ReceiptData }) {
                                 Received
                             </div>
                             <div className="mt-1 text-2xl font-semibold tabular-nums">
-                                {formatMoney(
-                                    receipt.amount,
-                                    receipt.currency_code,
-                                )}
+                                <Money
+                                    amount={receipt.amount}
+                                    currency={currency}
+                                />
                             </div>
                         </SoftTile>
 
@@ -265,10 +266,10 @@ export default function ReceiptShow({ receipt }: { receipt: ReceiptData }) {
                                     Invoice balance after this payment
                                 </div>
                                 <div className="mt-1 text-sm font-semibold tabular-nums">
-                                    {formatMoney(
-                                        receipt.balance_after,
-                                        receipt.currency_code,
-                                    )}
+                                    <Money
+                                        amount={receipt.balance_after}
+                                        currency={currency}
+                                    />
                                 </div>
                                 <p className="mt-2 text-xs text-muted-foreground">
                                     Frozen when the payment was recorded, so the

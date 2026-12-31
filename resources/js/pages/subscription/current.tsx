@@ -12,7 +12,7 @@ import {
 } from '@/components/dashboard/primitives';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { formatMoney } from '@/lib/money';
+import { formatCount, formatMoney, formatPrice } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { Plan, UsageData, type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -118,7 +118,8 @@ function UsageTile({
             <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">{label}</div>
                 <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                    {used} of {isUnlimited ? 'unlimited' : limit} used
+                    {formatCount(used)} of{' '}
+                    {isUnlimited ? 'unlimited' : formatCount(limit)} used
                 </div>
             </div>
         </SoftTile>
@@ -270,7 +271,7 @@ export default function Current({
                                         value={
                                             isFree
                                                 ? 'Free'
-                                                : formatMoney(
+                                                : formatPrice(
                                                       plan.price,
                                                       plan.currency_code,
                                                   )
@@ -403,7 +404,7 @@ export default function Current({
                                             <th className="px-3 pb-1 font-medium">
                                                 Plan
                                             </th>
-                                            <th className="px-3 pb-1 font-medium">
+                                            <th className="px-3 pb-1 text-right font-medium">
                                                 Amount
                                             </th>
                                             <th className="px-3 pb-1 font-medium">
@@ -451,9 +452,10 @@ export default function Current({
                                                             '—'}
                                                     </td>
                                                     <td
-                                                        className={
-                                                            tableCellClass
-                                                        }
+                                                        className={cn(
+                                                            tableCellClass,
+                                                            'text-right',
+                                                        )}
                                                     >
                                                         <div className="font-semibold tabular-nums">
                                                             {formatMoney(

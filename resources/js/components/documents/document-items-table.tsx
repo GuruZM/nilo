@@ -6,6 +6,7 @@ import {
     type ItemColumn,
     type ItemColumnType,
 } from '@/lib/item-columns';
+import { formatQuantity } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /** A saved line as the detail pages receive it. */
@@ -61,7 +62,7 @@ export function DocumentItemsTable({
                     </div>
                 );
             case 'quantity':
-                return Number(item.quantity).toFixed(2);
+                return formatQuantity(item.quantity);
             case 'unit_price':
                 return money(Number(item.unit_price));
             case 'amount':

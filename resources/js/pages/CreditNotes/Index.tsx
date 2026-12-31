@@ -25,6 +25,7 @@ import {
 import { Money } from '@/components/money';
 
 import { Badge } from '@/components/ui/badge';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -203,7 +204,7 @@ export default function CreditNotesIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedCreditNotes.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedCreditNotes.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -257,21 +258,21 @@ export default function CreditNotesIndex({
                                 ? `Credit notes • ${activeCompanyName}`
                                 : 'Credit notes'
                         }
-                        value={`${creditNotes.length}`}
+                        value={formatCount(creditNotes.length)}
                         icon={ReceiptText}
                         sub={
                             hasCreditNotes
-                                ? `${totals.draft} draft • ${totals.issued} issued`
+                                ? `${formatCount(totals.draft)} draft • ${formatCount(totals.issued)} issued`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Issued"
-                        value={`${totals.issued}`}
+                        value={formatCount(totals.issued)}
                         icon={CheckCircle2}
                         sub={
                             totals.void
-                                ? `${totals.void} void`
+                                ? `${formatCount(totals.void)} void`
                                 : hasCreditNotes
                                   ? 'Nothing voided'
                                   : undefined
@@ -288,7 +289,7 @@ export default function CreditNotesIndex({
                         icon={BadgeDollarSign}
                         sub={
                             hasCreditNotes
-                                ? `Across ${totals.issued} issued note${totals.issued === 1 ? '' : 's'}`
+                                ? `Across ${formatCount(totals.issued)} issued note${totals.issued === 1 ? '' : 's'}`
                                 : undefined
                         }
                     />
@@ -306,8 +307,8 @@ export default function CreditNotesIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasCreditNotes && isFiltered
-                                    ? `${rangeLabel} of ${visibleCreditNotes.length} matching • ${creditNotes.length} total`
-                                    : `${rangeLabel} of ${creditNotes.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleCreditNotes.length)} matching • ${formatCount(creditNotes.length)} total`
+                                    : `${rangeLabel} of ${formatCount(creditNotes.length)} total`}
                             </div>
                         </div>
                     </div>
@@ -397,6 +398,7 @@ function CreditNoteTable({
                         </th>
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -478,14 +480,12 @@ function CreditNoteRow({
                 </div>
             </td>
 
-            <td className={cellClass}>
-                <span className="tabular-nums">
-                    <Money
-                        amount={Number(creditNote.total ?? 0)}
-                        code={creditNote.currency_code}
-                        currency={activeCurrency}
-                    />
-                </span>
+            <td className={cn(cellClass, 'text-right')}>
+                <Money
+                    amount={Number(creditNote.total ?? 0)}
+                    code={creditNote.currency_code}
+                    currency={activeCurrency}
+                />
             </td>
 
             <td className={cellClass}>

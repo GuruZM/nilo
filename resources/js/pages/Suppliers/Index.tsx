@@ -50,6 +50,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 
@@ -197,31 +198,31 @@ export default function SuppliersIndex({
                                 ? `Suppliers • ${activeCompanyName}`
                                 : 'Suppliers'
                         }
-                        value={`${suppliers.length}`}
+                        value={formatCount(suppliers.length)}
                         icon={Factory}
                         sub={
                             query.trim()
-                                ? `${visibleSuppliers.length} matching “${query.trim()}”`
+                                ? `${formatCount(visibleSuppliers.length)} matching “${query.trim()}”`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="With email"
-                        value={`${totals.withEmail}`}
+                        value={formatCount(totals.withEmail)}
                         icon={Mail}
                         sub={
                             hasSuppliers
-                                ? `${suppliers.length - totals.withEmail} cannot be sent an order by email`
+                                ? `${formatCount(suppliers.length - totals.withEmail)} cannot be sent an order by email`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="With TPIN"
-                        value={`${totals.withTpin}`}
+                        value={formatCount(totals.withTpin)}
                         icon={IdCard}
                         sub={
                             hasSuppliers
-                                ? `${suppliers.length - totals.withTpin} missing tax details`
+                                ? `${formatCount(suppliers.length - totals.withTpin)} missing tax details`
                                 : undefined
                         }
                     />
@@ -246,8 +247,8 @@ export default function SuppliersIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasSuppliers && query.trim()
-                                    ? `Who you buy from • ${visibleSuppliers.length} of ${suppliers.length} shown`
-                                    : `Who you buy from • ${suppliers.length} total`}
+                                    ? `Who you buy from • ${formatCount(visibleSuppliers.length)} of ${formatCount(suppliers.length)} shown`
+                                    : `Who you buy from • ${formatCount(suppliers.length)} total`}
                             </div>
                         </div>
                     </div>

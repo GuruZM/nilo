@@ -1,4 +1,5 @@
 import { fieldInputClass, FormField } from '@/components/dashboard/primitives';
+import { MoneyInput } from '@/components/money-input';
 import { Input } from '@/components/ui/input';
 import {
     columnLabel,
@@ -19,11 +20,14 @@ export function LineItemFields({
     item,
     columns,
     onChange,
+    precision,
     showUnit = false,
 }: {
     item: LineItemDraft;
     columns: ItemColumn[];
     onChange: (patch: Partial<LineItemDraft>) => void;
+    /** Decimals of the document's currency. */
+    precision: number;
     /** Quotations also record a free-text unit (pcs, days) against each line. */
     showUnit?: boolean;
 }) {
@@ -31,20 +35,17 @@ export function LineItemFields({
     const showPrice = isShown(columns, 'unit_price');
     const custom = customColumns(columns);
 
-    const numberField = (
+    const moneyField = (
         label: string,
         value: number,
-        min: number,
         patch: (value: number) => Partial<LineItemDraft>,
     ) => (
         <FormField label={label}>
-            <Input
+            <MoneyInput
                 className={fieldInputClass}
-                type="number"
-                min={min}
-                step={0.01}
                 value={value}
-                onChange={(e) => onChange(patch(Number(e.target.value)))}
+                precision={precision}
+                onValueChange={(typed) => onChange(patch(Number(typed)))}
             />
         </FormField>
     );
@@ -89,29 +90,36 @@ export function LineItemFields({
                     </FormField>
                 )}
 
-                {showQuantity &&
-                    numberField(
-                        `${columnLabel(columns, 'quantity', 'Qty')} *`,
-                        item.quantity,
-                        0.01,
-                        (quantity) => ({ quantity }),
-                    )}
+                {showQuantity && (
+                    <FormField
+                        label={`${columnLabel(columns, 'quantity', 'Qty')} *`}
+                    >
+                        <Input
+                            className={fieldInputClass}
+                            type="number"
+                            min={0.01}
+                            step={0.01}
+                            value={item.quantity}
+                            onChange={(e) =>
+                                onChange({ quantity: Number(e.target.value) })
+                            }
+                        />
+                    </FormField>
+                )}
 
                 {showPrice
-                    ? numberField(
+                    ? moneyField(
                           `${columnLabel(columns, 'unit_price', 'Unit price')} *`,
                           item.unit_price,
-                          0,
                           (unit_price) => ({ unit_price }),
                       )
-                    : numberField(
+                    : moneyField(
                           `${columnLabel(columns, 'amount', 'Amount')} *`,
                           item.amount,
-                          0,
                           (amount) => ({ amount }),
                       )}
 
-                {numberField('Discount', item.discount, 0, (discount) => ({
+                {moneyField('Discount', item.discount, (discount) => ({
                     discount,
                 }))}
             </div>

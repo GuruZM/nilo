@@ -14,6 +14,7 @@ import {
 } from '@/components/dashboard/primitives';
 import NiloSpinner from '@/components/nilo-spinner';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { formatCount, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, Plan } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -35,6 +36,7 @@ interface UserShowProps {
         payments: Array<{
             id: number;
             amount: string;
+            currency_code: string;
             payment_method: string;
             status: string;
             created_at: string;
@@ -154,7 +156,7 @@ export default function UserShow({ user, plans }: UserShowProps) {
                             />
                             <TotalRow
                                 label="Companies"
-                                value={user.owned_companies.length}
+                                value={formatCount(user.owned_companies.length)}
                             />
                         </SoftTile>
 
@@ -369,7 +371,7 @@ export default function UserShow({ user, plans }: UserShowProps) {
                                         <th className="px-3 pb-1 font-medium">
                                             Plan
                                         </th>
-                                        <th className="px-3 pb-1 font-medium">
+                                        <th className="px-3 pb-1 text-right font-medium">
                                             Amount
                                         </th>
                                         <th className="px-3 pb-1 font-medium">
@@ -398,13 +400,13 @@ export default function UserShow({ user, plans }: UserShowProps) {
                                             <td
                                                 className={cn(
                                                     tableCellClass,
-                                                    'tabular-nums',
+                                                    'text-right tabular-nums',
                                                 )}
                                             >
-                                                K
-                                                {parseFloat(
+                                                {formatMoney(
                                                     payment.amount,
-                                                ).toLocaleString()}
+                                                    payment.currency_code,
+                                                )}
                                             </td>
                                             <td className={tableCellClass}>
                                                 {methodLabel(

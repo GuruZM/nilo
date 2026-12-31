@@ -24,8 +24,9 @@ import {
     pillButtonClass,
 } from '@/components/dashboard/primitives';
 
+import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
-import { formatMoney } from '@/lib/money';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -214,7 +215,7 @@ export default function ReceiptsIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedReceipts.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedReceipts.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -271,23 +272,25 @@ export default function ReceiptsIndex({
                                 ? `Receipts • ${activeCompanyName}`
                                 : 'Receipts'
                         }
-                        value={`${receipts.length}`}
+                        value={formatCount(receipts.length)}
                         icon={Receipt}
                         sub={
                             hasReceipts
-                                ? `${totals.againstInvoice} against an invoice • ${totals.standalone} standalone`
+                                ? `${formatCount(totals.againstInvoice)} against an invoice • ${formatCount(totals.standalone)} standalone`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Total received"
                         value={
-                            totals.received !== null
-                                ? formatMoney(
-                                      totals.received,
-                                      totals.currency ?? 'ZMW',
-                                  )
-                                : '—'
+                            totals.received !== null ? (
+                                <Money
+                                    amount={totals.received}
+                                    code={totals.currency}
+                                />
+                            ) : (
+                                '—'
+                            )
                         }
                         icon={Wallet}
                         sub={
@@ -298,7 +301,7 @@ export default function ReceiptsIndex({
                     />
                     <StatTile
                         title="Standalone"
-                        value={`${totals.standalone}`}
+                        value={formatCount(totals.standalone)}
                         icon={HandCoins}
                         sub={
                             hasReceipts
@@ -320,8 +323,8 @@ export default function ReceiptsIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasReceipts && isFiltered
-                                    ? `${rangeLabel} of ${visibleReceipts.length} matching • ${receipts.length} total`
-                                    : `${rangeLabel} of ${receipts.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleReceipts.length)} matching • ${formatCount(receipts.length)} total`
+                                    : `${rangeLabel} of ${formatCount(receipts.length)} total`}
                             </div>
                         </div>
                     </div>
@@ -413,6 +416,7 @@ function ReceiptTable({
                         />
                         <SortableTh
                             label="Amount"
+                            align="right"
                             active={sortKey === 'amount'}
                             direction={sortDirection}
                             onClick={() => onSort('amount')}
@@ -516,8 +520,8 @@ function ReceiptRow({
                 {fmtDate(receipt.paid_on)}
             </td>
 
-            <td className={cn(cellClass, 'font-semibold tabular-nums')}>
-                {formatMoney(receipt.amount, receipt.currency_code)}
+            <td className={cn(cellClass, 'text-right font-semibold')}>
+                <Money amount={receipt.amount} code={receipt.currency_code} />
             </td>
 
             <td className={cn(cellClass, 'rounded-r-2xl text-right')}>

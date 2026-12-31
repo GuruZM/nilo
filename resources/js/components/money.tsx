@@ -1,3 +1,4 @@
+import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { usePage } from '@inertiajs/react';
 import * as React from 'react';
@@ -10,29 +11,48 @@ export interface CurrencyLike {
 
 const FALLBACK_CURRENCY: CurrencyLike = { code: 'ZMW', precision: 2 };
 
+function useSharedCurrencies() {
+    return usePage<{
+        currencies?: {
+            all?: CurrencyLike[];
+            current?: CurrencyLike | null;
+        } | null;
+    }>().props.currencies;
+}
+
 /**
  * The active currency from the shared Inertia `currencies` prop. Guests and
  * pages rendered before a currency is chosen fall back to ZMW.
  */
 export function useActiveCurrency(): CurrencyLike {
-    const page = usePage<{
-        currencies?: { current?: CurrencyLike | null } | null;
-    }>();
+    return useSharedCurrencies()?.current ?? FALLBACK_CURRENCY;
+}
 
-    return page.props.currencies?.current ?? FALLBACK_CURRENCY;
+/**
+ * The currency a document was raised in, so its amounts keep that currency's
+ * decimals even when the user is viewing totals in another one.
+ */
+export function useCurrency(
+    code?: string | null,
+    fallback?: CurrencyLike | null,
+): CurrencyLike {
+    const shared = useSharedCurrencies();
+    const base = fallback ?? shared?.current ?? FALLBACK_CURRENCY;
+
+    if (!code || code === base.code) {
+        return base;
+    }
+
+    return (
+        shared?.all?.find((currency) => currency.code === code) ?? {
+            ...base,
+            code,
+        }
+    );
 }
 
 function resolvePrecision(currency: CurrencyLike): number {
-    const precision = Number(currency.precision);
-
-    return Number.isFinite(precision) ? precision : 2;
-}
-
-/** Fixed-decimal figure without any currency marker. */
-export function formatAmount(amount: number, precision: number): string {
-    const value = Number(amount);
-
-    return (Number.isFinite(value) ? value : 0).toFixed(precision);
+    return currency.precision ?? 2;
 }
 
 /**
@@ -51,8 +71,8 @@ export function formatMoneyText(
  * superscript. The figure stays unbolded so amounts read quietly and the code
  * never competes with the number itself.
  *
- * Defaults to the active currency; pass `code` to override just the marker
- * (per-row currencies) or `currency` to override the precision too.
+ * Defaults to the active currency; pass `code` for a document's own currency
+ * (per-row currencies) or `currency` to set the precision yourself.
  */
 export function Money({
     amount,
@@ -67,9 +87,7 @@ export function Money({
     className?: string;
     codeClassName?: string;
 }) {
-    const active = useActiveCurrency();
-    const resolved = currency ?? active;
-    const displayCode = code ?? resolved.code;
+    const resolved = useCurrency(code, currency);
 
     return (
         <span className={cn('whitespace-nowrap tabular-nums', className)}>
@@ -80,7 +98,7 @@ export function Money({
                     codeClassName,
                 )}
             >
-                {displayCode}
+                {resolved.code}
             </sup>
         </span>
     );

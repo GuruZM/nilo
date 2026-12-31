@@ -25,6 +25,7 @@ import {
 } from '@/components/dashboard/primitives';
 
 import { Badge } from '@/components/ui/badge';
+import { formatCount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types/index.d';
 import type { PageProps } from '../../types';
@@ -85,7 +86,7 @@ const fmtDate = (iso?: string | null): string => {
 
 /** Reads as a count of things, never as a figure in a money column. */
 const fmtItemCount = (count: number): string =>
-    `${count} item${count === 1 ? '' : 's'}`;
+    `${formatCount(count)} item${count === 1 ? '' : 's'}`;
 
 /** The active company from the shared Inertia `companies` prop. */
 function useActiveCompanyName(): string | null {
@@ -209,7 +210,7 @@ export default function DeliveryNotesIndex({
 
     const firstRowOnPage = (currentPage - 1) * ROWS_PER_PAGE + 1;
     const rangeLabel = hasResults
-        ? `${firstRowOnPage}–${firstRowOnPage + pagedNotes.length - 1}`
+        ? `${formatCount(firstRowOnPage)}–${formatCount(firstRowOnPage + pagedNotes.length - 1)}`
         : '0';
 
     const clearFilters = () => {
@@ -268,33 +269,33 @@ export default function DeliveryNotesIndex({
                                 ? `Delivery notes • ${activeCompanyName}`
                                 : 'Delivery notes'
                         }
-                        value={`${deliveryNotes.length}`}
+                        value={formatCount(deliveryNotes.length)}
                         icon={Truck}
                         sub={
                             hasNotes
-                                ? `${totals.draft} draft • ${totals.dispatched} dispatched`
+                                ? `${formatCount(totals.draft)} draft • ${formatCount(totals.dispatched)} dispatched`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Delivered"
-                        value={`${totals.delivered}`}
+                        value={formatCount(totals.delivered)}
                         icon={PackageCheck}
                         sub={
                             hasNotes
                                 ? totals.delivered === deliveryNotes.length
                                     ? 'Everything signed for'
-                                    : `${deliveryNotes.length - totals.delivered} awaiting sign-off`
+                                    : `${formatCount(deliveryNotes.length - totals.delivered)} awaiting sign-off`
                                 : undefined
                         }
                     />
                     <StatTile
                         title="Lines dispatched"
-                        value={`${totals.items}`}
+                        value={formatCount(totals.items)}
                         icon={Boxes}
                         sub={
                             hasNotes
-                                ? `Across ${deliveryNotes.length} note${deliveryNotes.length === 1 ? '' : 's'}`
+                                ? `Across ${formatCount(deliveryNotes.length)} note${deliveryNotes.length === 1 ? '' : 's'}`
                                 : undefined
                         }
                     />
@@ -312,8 +313,8 @@ export default function DeliveryNotesIndex({
                             </div>
                             <div className="mt-0.5 text-xs text-white/70">
                                 {hasNotes && isFiltered
-                                    ? `${rangeLabel} of ${visibleNotes.length} matching • ${deliveryNotes.length} total`
-                                    : `${rangeLabel} of ${deliveryNotes.length} total`}
+                                    ? `${rangeLabel} of ${formatCount(visibleNotes.length)} matching • ${formatCount(deliveryNotes.length)} total`
+                                    : `${rangeLabel} of ${formatCount(deliveryNotes.length)} total`}
                             </div>
                         </div>
                     </div>

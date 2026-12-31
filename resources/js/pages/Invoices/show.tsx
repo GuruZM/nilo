@@ -29,10 +29,12 @@ import {
     DocumentItemsTable,
     type DocumentItemRow,
 } from '@/components/documents/document-items-table';
-import { Money } from '@/components/money';
+import { Money, useCurrency } from '@/components/money';
+import { MoneyInput } from '@/components/money-input';
 import SendDocumentButton from '@/components/send-document-button';
 import AppLayout from '@/layouts/app-layout';
 import { type ItemColumn } from '@/lib/item-columns';
+import { parseAmount } from '@/lib/money';
 import { type BreadcrumbItem, type SharedData } from '@/types/index.d';
 
 /** One receipt in the invoice's ledger. */
@@ -527,7 +529,19 @@ export default function InvoiceShow({
                             <Form
                                 action={`/invoices/${invoice.id}/payments`}
                                 method="post"
-                                resetOnSuccess
+                                transform={(data) => ({
+                                    ...data,
+                                    amount:
+                                        parseAmount(
+                                            String(data.amount ?? ''),
+                                            6,
+                                        )?.value ?? data.amount,
+                                })}
+                                resetOnSuccess={[
+                                    'paid_on',
+                                    'method',
+                                    'reference',
+                                ]}
                                 options={{ preserveScroll: true }}
                                 className="mt-4 space-y-3"
                             >
@@ -538,19 +552,13 @@ export default function InvoiceShow({
                                             htmlFor="payment_amount"
                                             required
                                         >
-                                            <input
+                                            <PaymentAmount
                                                 /* Re-seeds with what is left after each payment. */
                                                 key={invoice.balance_due}
-                                                id="payment_amount"
-                                                name="amount"
-                                                type="number"
-                                                step="0.01"
-                                                min="0.01"
-                                                max={invoice.balance_due}
-                                                defaultValue={
-                                                    invoice.balance_due
+                                                balance={invoice.balance_due}
+                                                currencyCode={
+                                                    invoice.currency_code
                                                 }
-                                                className={fieldInputClass}
                                             />
                                             {errors.amount ? (
                                                 <p className="mt-1 text-sm text-destructive">
@@ -645,6 +653,29 @@ export default function InvoiceShow({
 }
 
 /** Rows read as tinted tiles rather than ruled lines, matching the panels. */
+
+/** The payment form's amount, offered as everything still owed. */
+function PaymentAmount({
+    balance,
+    currencyCode,
+}: {
+    balance: number;
+    currencyCode?: string | null;
+}) {
+    const [amount, setAmount] = React.useState(String(balance));
+    const currency = useCurrency(currencyCode);
+
+    return (
+        <MoneyInput
+            id="payment_amount"
+            name="amount"
+            className={fieldInputClass}
+            precision={currency.precision ?? 2}
+            value={amount}
+            onValueChange={setAmount}
+        />
+    );
+}
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
     return (
