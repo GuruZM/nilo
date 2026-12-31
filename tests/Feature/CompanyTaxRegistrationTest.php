@@ -11,7 +11,7 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * A company is registered for VAT or for turnover tax. That choice, and the
+ * A company is registered for turnover tax, VAT or neither. That choice, and the
  * rate that goes with VAT, decide the tax on its invoices and quotations.
  */
 beforeEach(function () {
@@ -63,8 +63,9 @@ it('puts the company VAT rate on a new document', function (string $kind) {
         ->and((float) $document->tax_total)->toBe(137.93);
 })->with('sales documents');
 
-it('puts no VAT on a document from a company on turnover tax', function (string $kind) {
+it('puts no VAT on a document from a company that is not VAT registered', function (string $kind, string $registration) {
     [$user, $payload, $model] = untaxedDocument($kind);
+    Company::query()->whereKey($user->current_company_id)->update(['tax_registration' => $registration]);
 
     $this->actingAs($user)->post("/{$kind}", $payload)->assertSessionHasNoErrors();
 
@@ -73,13 +74,13 @@ it('puts no VAT on a document from a company on turnover tax', function (string 
     expect((float) $document->tax_percent)->toBe(0.0)
         ->and((float) $document->tax_total)->toBe(0.0)
         ->and((float) $document->total)->toBe(1000.0);
-})->with('sales documents');
+})->with('sales documents')->with(['tot', 'none']);
 
 it('refuses a rate the company does not charge instead of changing it quietly', function (string $kind) {
     [$user, $payload, $model] = untaxedDocument($kind);
 
     /** On turnover tax first, then VAT registered at 16%. */
-    foreach ([[16, 'registered for turnover tax'], [0, 'charges VAT at 16%'], [15, 'charges VAT at 16%']] as $index => [$rate, $reason]) {
+    foreach ([[16, 'is not VAT registered'], [0, 'charges VAT at 16%'], [15, 'charges VAT at 16%']] as $index => [$rate, $reason]) {
         if ($index === 1) {
             chargeVat($user, 16);
         }
@@ -212,7 +213,7 @@ it('gives the credit note form the rate of each invoice', function () {
 
 /* --------------------------------------------------------------- Company -- */
 
-it('requires a new company to choose VAT or TOT', function () {
+it('requires a new company to choose TOT, VAT or None', function () {
     $user = User::factory()->withSubscription()->create();
     $company = ['name' => 'Undecided Co', 'type' => 'services', 'currency_code' => 'ZMW'];
 
@@ -237,7 +238,7 @@ it('asks a VAT registered company for its rate', function (mixed $rate) {
     expect(Company::query()->where('name', 'Vat Co')->exists())->toBeFalse();
 })->with([null, '', '0', '-1', '101', 'sixteen']);
 
-it('saves the choice, and drops the rate of a company on turnover tax', function () {
+it('saves the choice, and drops the rate of a company that is not VAT registered', function (string $registration) {
     $user = User::factory()->withSubscription()->create();
 
     $this->actingAs($user)
@@ -257,14 +258,14 @@ it('saves the choice, and drops the rate of a company on turnover tax', function
     $this->actingAs($user)
         ->put("/companies/{$company->id}", [
             'name' => 'Vat Co', 'type' => 'services', 'currency_code' => 'ZMW',
-            'tax_registration' => 'tot', 'vat_rate' => '16',
+            'tax_registration' => $registration, 'vat_rate' => '16',
         ])
         ->assertSessionHasNoErrors();
 
-    expect($company->fresh()->tax_registration)->toBe(TaxRegistration::Tot)
+    expect($company->fresh()->tax_registration)->toBe(TaxRegistration::from($registration))
         ->and($company->fresh()->vat_rate)->toBeNull()
         ->and($company->fresh()->salesTaxPercent())->toBe(0.0);
-});
+})->with(['tot', 'none']);
 
 it('shows the registration on the companies page and over the API', function () {
     [$user] = invoiceCreationContext(null);

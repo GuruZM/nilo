@@ -104,8 +104,8 @@ class DocumentPrerequisites
         if (! $this->hasTaxRegistration()) {
             $blockers[] = [
                 'key' => 'tax_registration',
-                'title' => 'Choose VAT or TOT for this company',
-                'description' => "A company is registered for VAT or for turnover tax, and that decides the tax on every {$label}. Edit the company in Nilo on the web to choose.",
+                'title' => 'Choose TOT, VAT or None for this company',
+                'description' => "Whether a company is registered for turnover tax, VAT or neither decides the tax on every {$label}. Edit the company in Nilo on the web to choose.",
                 'action_label' => 'Edit company',
                 'action_href' => '/companies',
             ];

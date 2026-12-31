@@ -288,7 +288,7 @@ class DocumentRules
                 if (is_numeric($value) && abs((float) $value - $rate) > 0.001) {
                     $fail($rate > 0
                         ? "This company charges VAT at {$rate}%, which is set under Companies. Leave the tax rate out, or send {$rate}."
-                        : 'This company is registered for turnover tax, so its documents carry no VAT. Leave the tax rate out, or send 0.');
+                        : 'This company is not VAT registered, so its documents carry no VAT. Leave the tax rate out, or send 0.');
                 }
             },
         ];

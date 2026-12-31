@@ -11,6 +11,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RedstonePaymentController;
 use App\Http\Controllers\RedstoneWebhookController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SystemUpdateController;
 use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -103,6 +104,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 // Main app routes (auth + verified + subscription required)
 Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     Route::get('dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+
+    // The "System update" dialog
+    Route::post('system-update/close', SystemUpdateController::class)->name('system-update.close');
 
     // Company management
     Route::get('companies', [\App\Http\Controllers\CompanyController::class, 'index'])->name('companies.index');

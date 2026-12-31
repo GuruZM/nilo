@@ -163,9 +163,9 @@ export default function QuotationsCreate({
     templates: Template[];
     defaultCurrencyCode: string;
     currencies?: { all: Currency[]; current: Currency | null };
-    /** The active company's VAT rate, or 0 when it is on turnover tax. */
+    /** The active company's VAT rate, or 0 when it is not VAT registered. */
     taxPercent?: number;
-    /** The company has chosen VAT or TOT, which decides the tax. */
+    /** The company has chosen TOT, VAT or None, which decides the tax. */
     taxRegistered?: boolean;
     hasActiveCompany?: boolean;
     limitNotice?: LimitNotice | null;
@@ -426,7 +426,7 @@ export default function QuotationsCreate({
             return {
                 field: null,
                 message:
-                    'Choose VAT or TOT for this company under Companies first.',
+                    'Choose TOT, VAT or None for this company under Companies first.',
             };
         }
 
@@ -688,7 +688,7 @@ export default function QuotationsCreate({
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <div className="text-sm font-semibold">
-                                    Choose VAT or TOT for this company
+                                    Choose TOT, VAT or None for this company
                                 </div>
                                 <p className="mt-1 text-sm text-muted-foreground">
                                     It decides the tax on every quotation. Edit
@@ -1411,7 +1411,7 @@ export default function QuotationsCreate({
                                                     <p className="mt-1 text-xs text-muted-foreground">
                                                         {taxPercent > 0
                                                             ? 'Set on the company. Item prices already include it.'
-                                                            : 'The company is registered for turnover tax.'}
+                                                            : 'The company is not VAT registered.'}
                                                     </p>
                                                 </FormField>
 

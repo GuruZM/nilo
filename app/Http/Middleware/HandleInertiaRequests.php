@@ -7,6 +7,7 @@ use App\Models\Currency;
 use App\Services\CurrencyRollup;
 use App\Services\NotificationFeed;
 use App\Services\SubscriptionLimitService;
+use App\Services\SystemUpdate;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -202,6 +203,9 @@ class HandleInertiaRequests extends Middleware
             'notifications' => fn () => $request->user()
                 ? app(NotificationFeed::class)->for($request->user())
                 : null,
+
+            /** A change to Nilo that needs the user, shown in a dialog after sign-in. */
+            'systemUpdate' => fn () => app(SystemUpdate::class)->for($request),
 
             'sidebarOpen' => ! $request->hasCookie('sidebar_state')
                 || $request->cookie('sidebar_state') === 'true',

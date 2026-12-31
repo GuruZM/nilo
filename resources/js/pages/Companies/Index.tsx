@@ -65,7 +65,7 @@ import { type BreadcrumbItem } from '@/types/index.d';
 
 type CompanyType = 'services' | 'products';
 
-type TaxRegistration = 'vat' | 'tot';
+type TaxRegistration = 'tot' | 'vat' | 'none';
 
 const COMPANY_TYPES: {
     value: CompanyType;
@@ -1406,8 +1406,8 @@ function CompanyCurrencyField({
 /* --------------------------- Company tax field --------------------------- */
 
 /**
- * One or the other, as ZRA registers a business. The rate is asked for only
- * once VAT is chosen, because a company on turnover tax charges none.
+ * Turnover tax, VAT or neither, as ZRA registers a business. The rate is asked
+ * for only once VAT is chosen, because the others put no VAT on a document.
  */
 function CompanyTaxField({
     registration,
@@ -1443,10 +1443,11 @@ function CompanyTaxField({
                 )}
             >
                 <option value="" disabled>
-                    Choose VAT or TOT
+                    Choose TOT, VAT or None
                 </option>
-                <option value="vat">VAT registered</option>
                 <option value="tot">TOT registered (turnover tax)</option>
+                <option value="vat">VAT registered</option>
+                <option value="none">None (not registered for either)</option>
             </select>
 
             {errors.tax_registration ? (
@@ -1479,7 +1480,7 @@ function CompanyTaxField({
             ) : null}
 
             <p className="text-xs text-muted-foreground">
-                {registration === 'tot'
+                {registration === 'tot' || registration === 'none'
                     ? 'New invoices and quotations carry no VAT. Saved documents stay as they are.'
                     : 'New invoices and quotations use this. Saved documents stay as they are.'}
             </p>
